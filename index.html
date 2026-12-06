@@ -374,7 +374,7 @@
             <i class="fa-solid fa-file-import text-emerald-500"></i>
             <span>تسجيل البيانات عن طريق الإكسيل</span>
           </h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400">ارفع ملف الإكسيل بالأعمدة القياسية: <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">No. | Date | Main Category | sub-category | Amount | Note</code></p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">ارفع ملف الإكسيل بالأعمدة: <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">No. | Date | Main Category | sub-category | Amount | Note</code> — ويمكن ترك <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">Main Category</code> فارغاً ليتم تحديده تلقائياً من <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">sub-category</code></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="btnTemplateInImport" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg flex items-center gap-2 transition">
@@ -395,7 +395,7 @@
           <i class="fa-solid fa-cloud-arrow-up"></i>
         </div>
         <h3 class="text-lg sm:text-xl font-extrabold mb-1">اسحب ملف الإكسيل هنا أو اضغط لاختيار الملف</h3>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4">يدعم صيغ .xlsx و .xls و .csv — يتم التعرف تلقائياً على الداخل والخارج بناءً على البنود الرئيسية</p>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4">يدعم صيغ .xlsx و .xls و .csv — يستنتج البند الرئيسي والداخل/الخارج تلقائياً من البند الفرعي إذا تُرك الرئيسي فارغاً</p>
         <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold shadow-lg">
           <i class="fa-solid fa-folder-open"></i>
           <span>اختيار ملف من الجهاز</span>
@@ -1168,7 +1168,7 @@
         if (!isInit) {
           generate24MonthsDemoData(false);
           safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
-        } else if (storedTx) {
+        } else if (storedTx && storedTx.trim() !== '') {
           try {
             transactions = JSON.parse(storedTx);
           } catch (e) {
@@ -1382,15 +1382,15 @@
       function downloadEmptyTemplate() {
         const rows = [
           ['No.', 'Date', 'Main Category', 'sub-category', 'Amount', 'Note'],
-          [1, '2026-12-01', 'بلايستيشن', 'أجهزة 5-7', 350, 'إيراد جلسات بلايستيشن'],
-          [2, '2026-12-01', 'كافيه ومشروبات', 'ستينج وفيوري', 140, 'مبيعات مشروبات طاقة'],
-          [3, '2026-12-01', 'تشغيل وصيانة', 'كهرباء وإنترنت', 500, 'سداد فاتورة الكهرباء']
+          [1, '2026-12-01', '', 'أجهزة 5-7', 350, 'إيراد جلسات بلايستيشن (الرئيسي يستنتج تلقائياً)'],
+          [2, '2026-12-01', '', 'ستينج وفيوري', 140, 'مبيعات مشروبات طاقة (الرئيسي يستنتج تلقائياً)'],
+          [3, '2026-12-01', '', 'كهرباء وإنترنت', 500, 'سداد فاتورة الكهرباء (الرئيسي يستنتج تلقائياً)']
         ];
 
         if (typeof window.XLSX !== 'undefined') {
           try {
             const ws = window.XLSX.utils.aoa_to_sheet(rows);
-            ws['!cols'] = [{ wch: 8 }, { wch: 15 }, { wch: 22 }, { wch: 22 }, { wch: 14 }, { wch: 35 }];
+            ws['!cols'] = [{ wch: 8 }, { wch: 15 }, { wch: 22 }, { wch: 22 }, { wch: 14 }, { wch: 45 }];
             const wb = window.XLSX.utils.book_new();
             window.XLSX.utils.book_append_sheet(wb, ws, 'Glitch_Template');
             window.XLSX.writeFile(wb, 'Glitch_Reports_Template.xlsx');
@@ -1434,6 +1434,17 @@
           return parsed.toISOString().slice(0, 10);
         }
         return s;
+      }
+
+      function findMainCategoryBySub(subName) {
+        const cleanSub = String(subName || '').trim().toLowerCase();
+        if (!cleanSub) return null;
+        for (const cat of categories) {
+          if (Array.isArray(cat.subs) && cat.subs.some(s => String(s).trim().toLowerCase() === cleanSub)) {
+            return cat;
+          }
+        }
+        return null;
       }
 
       function inferType(mainCat, subCat, rawAmt) {
@@ -1500,11 +1511,36 @@
 
               const noVal = getCol(['No.', 'No', 'رقم', 'م']) || (transactions.length + idx + 1);
               const dateVal = normalizeDateStr(getCol(['Date', 'التاريخ']));
-              const mainCatVal = String(getCol(['Main Category', 'MainCategory', 'البند الرئيسي']) || 'غير مصنف').trim();
-              const subCatVal = String(getCol(['sub-category', 'Sub Category', 'SubCategory', 'البند الفرعي']) || 'عام').trim();
+              const rawMain = String(getCol(['Main Category', 'MainCategory', 'البند الرئيسي']) || '').trim();
+              const rawSub = String(getCol(['sub-category', 'Sub Category', 'SubCategory', 'البند الفرعي']) || '').trim();
               const rawAmt = parseFloat(String(getCol(['Amount', 'القيمة', 'المبلغ'])).replace(/[^0-9.-]/g, '')) || 0;
               const noteVal = String(getCol(['Note', 'Notes', 'ملاحظة', 'ملاحظات']) || '').trim();
-              const txType = inferType(mainCatVal, subCatVal, rawAmt);
+
+              let mainCatVal = rawMain;
+              let subCatVal = rawSub || 'عام';
+              let txType = null;
+
+              if (mainCatVal) {
+                const matchedMain = categories.find(c => c.name.trim().toLowerCase() === mainCatVal.toLowerCase());
+                if (matchedMain) {
+                  mainCatVal = matchedMain.name;
+                  txType = matchedMain.type;
+                }
+              } else if (rawSub) {
+                const matchedBySub = findMainCategoryBySub(rawSub);
+                if (matchedBySub) {
+                  mainCatVal = matchedBySub.name;
+                  txType = matchedBySub.type;
+                } else {
+                  mainCatVal = 'غير مصنف';
+                }
+              } else {
+                mainCatVal = 'غير مصنف';
+              }
+
+              if (!txType) {
+                txType = inferType(mainCatVal, subCatVal, rawAmt);
+              }
 
               return {
                 id: 'tx_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
