@@ -994,28 +994,56 @@
       // SAFE STORAGE & INITIALIZATION
       // =========================================================================
       function safeGetStorage(key) {
-        try {
-          return window.localStorage.getItem(key);
-        } catch (e) {
-          return null;
-        }
-      }
+  try {
+    return window.localStorage.getItem(key);
+  } catch (e) {
+    return null;
+  }
+}
 
-      function safeSetStorage(key, val) {
+function safeSetStorage(key, val) {
+  try {
+    window.localStorage.setItem(key, val);
+  } catch (e) {
+    // Ignore storage quota errors in sandboxed iframes
+  }
+  if (typeof db !== 'undefined') {
+    const safeKey = encodeURIComponent(key).replace(/\./g, '%2E');
+    db.ref('glitch_report_storage/' + safeKey).set(val);
+  }
+}
+
+function startRealtimeSync() {
+  if (typeof db === 'undefined') return;
+  db.ref('glitch_report_storage').on('value', (snapshot) => {
+    const cloudData = snapshot.val();
+    if (!cloudData) return;
+    let changed = false;
+    Object.keys(cloudData).forEach((safeKey) => {
+      const key = decodeURIComponent(safeKey);
+      const val = cloudData[safeKey];
+      if (val !== null && val !== undefined && window.localStorage.getItem(key) !== val) {
         try {
           window.localStorage.setItem(key, val);
-        } catch (e) {
-          // Ignore storage quota errors in sandboxed iframes
-        }
+          changed = true;
+        } catch (e) {}
       }
+    });
+    if (changed) {
+      if (typeof loadInitialData === 'function') loadInitialData();
+      if (typeof updateHomeCounters === 'function') updateHomeCounters();
+    }
+  });
+}
 
-      function initApp() {
-        initTheme();
-        loadInitialData();
-        bindAllEvents();
-        updateHomeCounters();
-        navigateTo('home');
-      }
+function initApp() {
+  initTheme();
+  loadInitialData();
+  bindAllEvents();
+  updateHomeCounters();
+  navigateTo('home');
+  startRealtimeSync();
+}
 
       function initTheme() {
         const savedTheme = safeGetStorage(STORAGE_KEYS.THEME) || 'dark';
@@ -2418,5 +2446,22 @@
       }
     })();
   </script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyDCZXknFdCmdURUS6LS_Kei6W3MYiHYHEA",
+    authDomain: "glitch-report-ad113.firebaseapp.com",
+    databaseURL: "https://glitch-report-ad113-default-rtdb.firebaseio.com",
+    projectId: "glitch-report-ad113",
+    storageBucket: "glitch-report-ad113.firebasestorage.app",
+    messagingSenderId: "594154958017",
+    appId: "1:594154958017:web:7f9003eb64ee913bdcf840"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+</script>.
 </body>
 </html>
