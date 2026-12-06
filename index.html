@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="dark">
-  <head>
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>تقارير جليتش | Glitch Reports</title>
-<link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
   <!-- Google Fonts: Cairo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -212,6 +212,12 @@
 
       <!-- Global Utility Buttons -->
       <div class="flex flex-wrap items-center gap-2">
+        <!-- Connection Status Badge (Online / Offline) -->
+        <div id="connStatusBadge" title="حالة الاتصال والمزامنة السحابية" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+          <span id="connStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="connStatusText">متصل • أونلاين</span>
+        </div>
+
         <!-- Home Button (Shown on sub-pages) -->
         <button type="button" id="headerHomeBtn" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-purple-600 text-white shadow-md hover:bg-purple-700 transition">
           <i class="fa-solid fa-house"></i>
@@ -928,6 +934,24 @@
 
   </main>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDCZXknFdCmdURUS6LS_Kei6W3MYiHYHEA",
+      authDomain: "glitch-report-ad113.firebaseapp.com",
+      databaseURL: "https://glitch-report-ad113-default-rtdb.firebaseio.com",
+      projectId: "glitch-report-ad113",
+      storageBucket: "glitch-report-ad113.firebasestorage.app",
+      messagingSenderId: "594154958017",
+      appId: "1:594154958017:web:7f9003eb64ee913bdcf840"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+  </script>
+
   <script>
     (function () {
       'use strict';
@@ -992,59 +1016,115 @@
       let currentView = 'home';
 
       // =========================================================================
-      // SAFE STORAGE & INITIALIZATION
+      // ONLINE / OFFLINE CONNECTION INDICATOR
+      // =========================================================================
+      function initConnectionIndicator() {
+        const badge = document.getElementById('connStatusBadge');
+        const dot = document.getElementById('connStatusDot');
+        const text = document.getElementById('connStatusText');
+        if (!badge || !dot || !text) return;
+
+        let fbConnected = typeof navigator !== 'undefined' ? navigator.onLine : true;
+
+        function renderStatus() {
+          const isOnline = Boolean(navigator.onLine) && Boolean(fbConnected);
+          if (isOnline) {
+            badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+            text.textContent = 'متصل • أونلاين';
+          } else {
+            badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+            text.textContent = 'أوفلاين';
+          }
+        }
+
+        window.addEventListener('online', renderStatus);
+        window.addEventListener('offline', renderStatus);
+
+        if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          db.ref('.info/connected').on('value', (snap) => {
+            fbConnected = Boolean(snap.val());
+            renderStatus();
+          });
+        }
+
+        renderStatus();
+      }
+
+      // =========================================================================
+      // SAFE STORAGE, REALTIME SYNC & INITIALIZATION
       // =========================================================================
       function safeGetStorage(key) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch (e) {
-    return null;
-  }
-}
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return null;
+        }
+      }
 
-function safeSetStorage(key, val) {
-  try {
-    window.localStorage.setItem(key, val);
-  } catch (e) {
-    // Ignore storage quota errors in sandboxed iframes
-  }
-  if (typeof db !== 'undefined') {
-    const safeKey = encodeURIComponent(key).replace(/\./g, '%2E');
-    db.ref('glitch_report_storage/' + safeKey).set(val);
-  }
-}
-
-function startRealtimeSync() {
-  if (typeof db === 'undefined') return;
-  db.ref('glitch_report_storage').on('value', (snapshot) => {
-    const cloudData = snapshot.val();
-    if (!cloudData) return;
-    let changed = false;
-    Object.keys(cloudData).forEach((safeKey) => {
-      const key = decodeURIComponent(safeKey);
-      const val = cloudData[safeKey];
-      if (val !== null && val !== undefined && window.localStorage.getItem(key) !== val) {
+      function safeSetStorage(key, val) {
         try {
           window.localStorage.setItem(key, val);
-          changed = true;
-        } catch (e) {}
+        } catch (e) {
+          // Ignore storage quota errors in sandboxed iframes
+        }
+        if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          const safeKey = encodeURIComponent(key).replace(/\./g, '%2E');
+          db.ref('glitch_report_storage/' + safeKey).set(val);
+        }
       }
-    });
-    if (changed) {
-      if (typeof loadInitialData === 'function') loadInitialData();
-      if (typeof updateHomeCounters === 'function') updateHomeCounters();
-    }
-  });
-}
 
-function initApp() {
-  initTheme();
-  loadInitialData();
-  bindAllEvents();
-  updateHomeCounters();
-  navigateTo('home');
-  startRealtimeSync();
-}
+      function refreshActiveViewInstant() {
+        updateHomeCounters();
+        initTheme();
+
+        if (currentView === 'records') {
+          populateRecordFilters();
+          renderRecordsTable();
+        } else if (currentView === 'categories') {
+          renderCategoriesView();
+        } else if (currentView === 'reports') {
+          populateReportMonthSelector();
+          renderAllReports();
+        }
+      }
+
+      function startRealtimeSync() {
+        if (typeof db === 'undefined' || !db || typeof db.ref !== 'function') return;
+        db.ref('glitch_report_storage').on('value', (snapshot) => {
+          const cloudData = snapshot.val();
+          if (!cloudData || typeof cloudData !== 'object') return;
+          let changed = false;
+          Object.keys(cloudData).forEach((safeKey) => {
+            const key = decodeURIComponent(safeKey);
+            const val = cloudData[safeKey];
+            if (val !== null && val !== undefined) {
+              const currentLocal = safeGetStorage(key);
+              if (currentLocal !== val) {
+                try {
+                  window.localStorage.setItem(key, val);
+                } catch (e) {}
+                changed = true;
+              }
+            }
+          });
+          if (changed) {
+            loadInitialData();
+            refreshActiveViewInstant();
+          }
+        });
+      }
+
+      function initApp() {
+        initTheme();
+        loadInitialData();
+        bindAllEvents();
+        initConnectionIndicator();
+        updateHomeCounters();
+        navigateTo('home');
+        startRealtimeSync();
+      }
 
       function initTheme() {
         const savedTheme = safeGetStorage(STORAGE_KEYS.THEME) || 'dark';
@@ -1094,6 +1174,8 @@ function initApp() {
           } catch (e) {
             transactions = [];
           }
+        } else {
+          transactions = [];
         }
       }
 
@@ -1319,7 +1401,6 @@ function initApp() {
           }
         }
 
-        // Native UTF-8 BOM CSV fallback
         const csvContent = '\uFEFF' + rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -1563,33 +1644,27 @@ function initApp() {
             const w1 = 1 + (((m * 7 + year) % 5) - 2) * 0.025;
             const w2 = 1 + (((m * 3 + year) % 4) - 1.5) * 0.03;
 
-            // Income: بلايستيشن
             addEntry(`${ym}-04`, 'بلايستيشن', 'أجهزة 5-7', 4300 * scale * w1, 'income', `غرف PS5 الأسبوع الأول - ${mLabel}`);
             addEntry(`${ym}-10`, 'بلايستيشن', 'أجهزة 1-4', 3200 * scale * w2, 'income', `صالة PS4 - ${mLabel}`);
             addEntry(`${ym}-17`, 'بلايستيشن', 'بطولات فيفا', 3800 * scale * w1, 'income', `بطولة منتصف الشهر - ${mLabel}`);
             addEntry(`${ym}-24`, 'بلايستيشن', 'سهر وباقات', 4900 * scale * w2, 'income', `باقات السهر والويك إند - ${mLabel}`);
             addEntry(`${ym}-27`, 'بلايستيشن', 'أجهزة 5-7', 2900 * scale * w1, 'income', `حجوزات مالتي نهاية الشهر - ${mLabel}`);
 
-            // Income: كافيه ومشروبات
             addEntry(`${ym}-06`, 'كافيه ومشروبات', 'ستينج وفيوري', 2250 * scale * w2, 'income', `مشروبات طاقة - ${mLabel}`);
             addEntry(`${ym}-12`, 'كافيه ومشروبات', 'عصائر فريش', 1950 * scale * (m >= 4 && m <= 8 ? 1.25 : 0.9), 'income', `مانجو وليمون نعناع - ${mLabel}`);
             addEntry(`${ym}-19`, 'كافيه ومشروبات', 'كابتشينو وقهوة', 1750 * scale * (m <= 2 || m >= 9 ? 1.22 : 0.88), 'income', `مشروبات ساخنة - ${mLabel}`);
             addEntry(`${ym}-25`, 'كافيه ومشروبات', 'مياه وبيبسي', 1480 * scale * w1, 'income', `مشروبات غازية ومياه - ${mLabel}`);
 
-            // Income: خدمات إضافية
             addEntry(`${ym}-14`, 'خدمات إضافية', 'شحن ألعاب', 1150 * scale * w2, 'income', `شحن كوينز واشتراكات - ${mLabel}`);
             addEntry(`${ym}-22`, 'خدمات إضافية', 'إكسسوارات', 780 * scale * w1, 'income', `جرابات وأغطية أنالوج - ${mLabel}`);
 
-            // Expenses: رواتب وإيجار
             addEntry(`${ym}-01`, 'رواتب وإيجار', 'إيجار المكان', rent, 'expense', `إيجار المقر - ${mLabel}`);
             addEntry(`${ym}-28`, 'رواتب وإيجار', 'رواتب الموظفين', 6800 * salaryScale, 'expense', `رواتب الشيفت الصباحي والمسائي - ${mLabel}`);
 
-            // Expenses: مشتريات كافيه
             addEntry(`${ym}-05`, 'مشتريات كافيه', 'مشروبات غازية وطاقة', 2450 * scale * w1, 'expense', `توريد كراتين ستينج وفيوري وبيبسي - ${mLabel}`);
             addEntry(`${ym}-15`, 'مشتريات كافيه', 'خامات وعصائر', 1620 * scale * w2, 'expense', `بن وفواكه وسكر - ${mLabel}`);
             addEntry(`${ym}-21`, 'مشتريات كافيه', 'ثلج وأكواب 12 أونز', 650 * scale, 'expense', `أكواب 12 أونز وثلج - ${mLabel}`);
 
-            // Expenses: تشغيل وصيانة
             addEntry(`${ym}-11`, 'تشغيل وصيانة', 'صيانة دراعات وأجهزة', 850 * w2, 'expense', `صيانة دراعات وتنظيف أجهزة - ${mLabel}`);
             addEntry(`${ym}-16`, 'تشغيل وصيانة', 'كهرباء وإنترنت', (2200 + (m >= 5 && m <= 8 ? 600 : 150)) * (year === 2026 ? 1.06 : 1), 'expense', `كهرباء وفايبر - ${mLabel}`);
             addEntry(`${ym}-23`, 'تشغيل وصيانة', 'نظافة ومستلزمات', 480 * salaryScale, 'expense', `منظفات ومعطرات - ${mLabel}`);
@@ -1613,15 +1688,23 @@ function initApp() {
       function populateRecordFilters() {
         const monthSelect = document.getElementById('recordMonthFilter');
         const mainCatSelect = document.getElementById('recordMainCatFilter');
+        const prevMonthVal = monthSelect.value;
+        const prevCatVal = mainCatSelect.value;
 
         const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
         const sortedMonths = Array.from(monthsSet).sort().reverse();
         monthSelect.innerHTML = `<option value="all">كل الشهور والسنوات (${transactions.length})</option>` +
           sortedMonths.map(ym => `<option value="${ym}">${formatYearMonthArabic(ym)}</option>`).join('');
+        if (prevMonthVal && (prevMonthVal === 'all' || sortedMonths.includes(prevMonthVal))) {
+          monthSelect.value = prevMonthVal;
+        }
 
         const catsSet = new Set(transactions.map(t => t.mainCategory));
         mainCatSelect.innerHTML = `<option value="all">كل البنود الرئيسية</option>` +
           Array.from(catsSet).map(c => `<option value="${c}">${c}</option>`).join('');
+        if (prevCatVal && (prevCatVal === 'all' || catsSet.has(prevCatVal))) {
+          mainCatSelect.value = prevCatVal;
+        }
       }
 
       function renderRecordsTable() {
@@ -2037,7 +2120,6 @@ function initApp() {
         const prev2 = getMonthMetrics(prev2Ym);
         const lastYr = getMonthMetrics(lastYearYm);
 
-        // PART 1
         document.getElementById('cardCurMonthIncLabel').textContent = `إجمالي الداخل (${curLabel})`;
         document.getElementById('cardCurMonthExpLabel').textContent = `إجمالي الخارج (${curLabel})`;
         document.getElementById('cardCurMonthProfLabel').textContent = `صافي الربح (${curLabel})`;
@@ -2097,18 +2179,15 @@ function initApp() {
           </tr>
         `).join('');
 
-        // PART 2 & 3
         renderCategoryBreakdown(cur.list, 'income', 'main', 'topIncMainName', 'topIncMainVal', 'peakIncMainPeriod', 'peakIncMainPeriodVal', 'incMainRankingList', 'emerald');
         renderCategoryBreakdown(cur.list, 'income', 'sub', 'topIncSubName', 'topIncSubVal', 'peakIncSubPeriod', 'peakIncSubPeriodVal', 'incSubRankingList', 'emerald');
 
         renderCategoryBreakdown(cur.list, 'expense', 'main', 'topExpMainName', 'topExpMainVal', 'peakExpMainPeriod', 'peakExpMainPeriodVal', 'expMainRankingList', 'rose');
         renderCategoryBreakdown(cur.list, 'expense', 'sub', 'topExpSubName', 'topExpSubVal', 'peakExpSubPeriod', 'peakExpSubPeriodVal', 'expSubRankingList', 'rose');
 
-        // PART 4 & 5
         renderTopItemsComparison(cur.list, prev.list, lastYr.list, 'income', 'part4TopRevenueBody', false);
         renderTopItemsComparison(cur.list, prev.list, lastYr.list, 'expense', 'part5TopExpenseBody', true);
 
-        // PART 6 (PURE SVG CHART + HEALTH DIAGNOSTICS)
         renderSvgTrajectoryAndHealth(selectedYm, cur);
       }
 
@@ -2214,7 +2293,6 @@ function initApp() {
         }).join('');
       }
 
-      // Pure SVG Multi-Series Line Chart (Zero External Dependencies)
       function renderSvgTrajectoryAndHealth(selectedYm, cur) {
         const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
         monthsSet.add(selectedYm);
@@ -2260,7 +2338,6 @@ function initApp() {
         const gridStroke = isDark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.1)';
         const labelFill = isDark ? '#94a3b8' : '#475569';
 
-        // Horizontal grid ticks (4 steps)
         let gridLinesHtml = '';
         for (let step = 0; step <= 4; step++) {
           const val = minVal + (range * step) / 4;
@@ -2272,7 +2349,6 @@ function initApp() {
           `;
         }
 
-        // X-axis labels and data points
         let xLabelsHtml = '';
         let dotsHtml = '';
         series.forEach((s, i) => {
@@ -2299,7 +2375,6 @@ function initApp() {
           </svg>
         `;
 
-        // Health Diagnostics Calculation
         const profitMargin = cur.income > 0 ? Math.round((cur.profit / cur.income) * 1000) / 10 : (cur.expense > 0 ? -100 : 0);
         const expenseRatio = cur.income > 0 ? Math.round((cur.expense / cur.income) * 1000) / 10 : (cur.expense > 0 ? 100 : 0);
 
@@ -2447,31 +2522,15 @@ function initApp() {
       }
     })();
   </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-<script>
-  const firebaseConfig = {
-    apiKey: "AIzaSyDCZXknFdCmdURUS6LS_Kei6W3MYiHYHEA",
-    authDomain: "glitch-report-ad113.firebaseapp.com",
-    databaseURL: "https://glitch-report-ad113-default-rtdb.firebaseio.com",
-    projectId: "glitch-report-ad113",
-    storageBucket: "glitch-report-ad113.firebasestorage.app",
-    messagingSenderId: "594154958017",
-    appId: "1:594154958017:web:7f9003eb64ee913bdcf840"
-  };
-
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.database();
-</script>.
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
-        console.log('SW registration failed:', err);
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.log('SW registration failed:', err);
+        });
       });
-    });
-  }
-</script>
+    }
+  </script>
 </body>
 </html>
