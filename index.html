@@ -354,7 +354,7 @@
           <span class="text-[11px] font-extrabold text-purple-500 uppercase tracking-wider">04 • التحليل الشامل + PDF</span>
           <h3 class="text-xl font-black mt-1 mb-2 group-hover:text-purple-500 transition">التقارير</h3>
           <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            مقارنات شهرية وسنوية، أعلى الإيرادات والمصروفات، مسار الربحية، وتصدير PDF مطابق للشاشة.
+            مقارنات شهرية، ربع ونصف سنوية، وسنوية، أعلى الإيرادات والمصروفات، وتصدير PDF.
           </p>
           <div class="mt-5 flex items-center gap-2 text-xs font-extrabold text-purple-500">
             <span>عرض التقارير الآن</span>
@@ -374,7 +374,7 @@
             <i class="fa-solid fa-file-import text-emerald-500"></i>
             <span>تسجيل البيانات عن طريق الإكسيل</span>
           </h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400">ارفع ملف الإكسيل بالأعمدة القياسية: <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">No. | Date | Main Category | sub-category | Amount | Note</code></p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">ارفع ملف الإكسيل بالأعمدة القياسية: <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">No. | Date | Main Category | sub-category | Amount | Note</code> (وإذا كان Main Category فارغاً يتم استنتاجه تلقائياً من البند الفرعي المسجل)</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="btnTemplateInImport" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg flex items-center gap-2 transition">
@@ -395,7 +395,7 @@
           <i class="fa-solid fa-cloud-arrow-up"></i>
         </div>
         <h3 class="text-lg sm:text-xl font-extrabold mb-1">اسحب ملف الإكسيل هنا أو اضغط لاختيار الملف</h3>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4">يدعم صيغ .xlsx و .xls و .csv — يتم التعرف تلقائياً على الداخل والخارج بناءً على البنود الرئيسية</p>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4">يدعم صيغ .xlsx و .xls و .csv — يتعرف تلقائياً على الداخل والخارج ويكمل البند الرئيسي تلقائياً من البند الفرعي</p>
         <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold shadow-lg">
           <i class="fa-solid fa-folder-open"></i>
           <span>اختيار ملف من الجهاز</span>
@@ -410,7 +410,7 @@
               <i class="fa-solid fa-circle-check"></i>
               <span>معاينة البيانات المستخرجة (<span id="previewRowCount">0</span> حركة)</span>
             </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">راجع تصنيف الداخل والخارج قبل الحفظ النهائي في البرنامج</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">راجع تصنيف الداخل والخارج والبند الرئيسي المستنتج قبل الحفظ النهائي في البرنامج</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="btnConfirmAppend" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg transition flex items-center gap-1.5">
@@ -468,8 +468,8 @@
         </div>
       </div>
 
-      <!-- Filter Bar -->
-      <div class="rounded-2xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-4 shadow-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <!-- Filter Bar (Includes Sub-Category Filter) -->
+      <div class="rounded-2xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-4 shadow-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3 text-slate-400 text-sm"></i>
           <input type="text" id="recordSearchInput" placeholder="بحث برقم الحركة، البند، أو الملاحظة..." class="w-full pr-10 pl-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm" />
@@ -489,6 +489,11 @@
         <div>
           <select id="recordMainCatFilter" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
             <option value="all">كل البنود الرئيسية</option>
+          </select>
+        </div>
+        <div>
+          <select id="recordSubCatFilter" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+            <option value="all">كل البنود الفرعية</option>
           </select>
         </div>
       </div>
@@ -578,12 +583,25 @@
     <section id="view-reports" class="hidden space-y-6">
       <!-- Report Controls Header (Hidden during print/PDF) -->
       <div class="no-print rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-xl flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-center gap-4">
           <div class="w-11 h-11 rounded-2xl bg-purple-500/15 text-purple-500 flex items-center justify-center text-xl">
             <i class="fa-solid fa-calendar-check"></i>
           </div>
+
+          <!-- Period Granularity Selector (Month / Quarter / Semester / Year) -->
           <div>
-            <label for="reportMonthSelector" class="block text-xs font-bold text-slate-500 dark:text-slate-400">اختر شهر التقرير للتحليل والمقارنة:</label>
+            <label for="reportPeriodTypeSelector" class="block text-xs font-bold text-slate-500 dark:text-slate-400">نوع الفترة الزمنية:</label>
+            <select id="reportPeriodTypeSelector" class="mt-1 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-cyan-500/40 text-sm font-black text-cyan-600 dark:text-cyan-400 focus:outline-none">
+              <option value="month">شهري (Month)</option>
+              <option value="quarter">ربع سنوي — كوارتر (Quarter)</option>
+              <option value="semester">نصف سنوي — سمستر (Semester)</option>
+              <option value="year">سنوي (Year)</option>
+            </select>
+          </div>
+
+          <!-- Specific Period Value Selector -->
+          <div>
+            <label id="reportPeriodValueLabel" for="reportMonthSelector" class="block text-xs font-bold text-slate-500 dark:text-slate-400">اختر الفترة للتحليل والمقارنة:</label>
             <select id="reportMonthSelector" class="mt-1 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-purple-500/40 text-sm sm:text-base font-black text-purple-600 dark:text-purple-400 focus:outline-none"></select>
           </div>
         </div>
@@ -693,7 +711,7 @@
             </div>
           </div>
 
-          <!-- Detailed Monthly & Year-over-Year Comparison Table -->
+          <!-- Detailed Period & Year-over-Year Comparison Table -->
           <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-lg overflow-x-auto">
             <h4 class="text-sm font-extrabold mb-3 text-cyan-500 flex items-center gap-2">
               <i class="fa-solid fa-scale-balanced"></i>
@@ -1085,7 +1103,7 @@
         } else if (currentView === 'categories') {
           renderCategoriesView();
         } else if (currentView === 'reports') {
-          populateReportMonthSelector();
+          populateReportPeriodSelector();
           renderAllReports();
         }
       }
@@ -1118,17 +1136,12 @@
       function applyCloudPayload(cloudData) {
         if (!cloudData || typeof cloudData !== 'object') return false;
         let hasAnyCloudData = false;
-        let anyChanged = false;
 
         Object.keys(cloudData).forEach((safeKey) => {
           const key = decodeURIComponent(safeKey);
           const val = cloudData[safeKey];
           if (val !== null && val !== undefined) {
             hasAnyCloudData = true;
-            const currentLocal = safeGetStorage(key);
-            if (currentLocal !== val) {
-              anyChanged = true;
-            }
             try {
               window.localStorage.setItem(key, val);
             } catch (e) {}
@@ -1142,9 +1155,7 @@
           window.localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
         } catch (e) {}
 
-        if (anyChanged || true) {
-          refreshActiveViewInstant();
-        }
+        refreshActiveViewInstant();
         return true;
       }
 
@@ -1168,7 +1179,6 @@
               const cloudData = snapshot.val();
               const loadedFromCloud = applyCloudPayload(cloudData);
 
-              // فقط إذا كانت قاعدة البيانات السحابية فارغة تماماً ولم يُهيأ البرنامج محلياً
               if (!loadedFromCloud && !safeGetStorage(STORAGE_KEYS.INITIALIZED)) {
                 generate24MonthsDemoData(false);
                 safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
@@ -1177,7 +1187,6 @@
               startRealtimeSync();
             },
             () => {
-              // في حال تعذر الوصول للسحابة مؤقتاً، نستخدم المحلي دون كتابة بيانات تجريبية فوق السحابة
               if (!safeGetStorage(STORAGE_KEYS.INITIALIZED) && transactions.length === 0) {
                 parseStateFromLocal();
               }
@@ -1303,7 +1312,11 @@
         document.getElementById('recordSearchInput').addEventListener('input', renderRecordsTable);
         document.getElementById('recordMonthFilter').addEventListener('change', renderRecordsTable);
         document.getElementById('recordTypeFilter').addEventListener('change', renderRecordsTable);
-        document.getElementById('recordMainCatFilter').addEventListener('change', renderRecordsTable);
+        document.getElementById('recordMainCatFilter').addEventListener('change', () => {
+          updateSubCategoryFilterOptions();
+          renderRecordsTable();
+        });
+        document.getElementById('recordSubCatFilter').addEventListener('change', renderRecordsTable);
 
         // Edit Modal
         document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
@@ -1315,6 +1328,10 @@
         document.getElementById('addMainCategoryForm').addEventListener('submit', handleAddMainCategory);
 
         // Reports View
+        document.getElementById('reportPeriodTypeSelector').addEventListener('change', () => {
+          populateReportPeriodSelector();
+          renderAllReports();
+        });
         document.getElementById('reportMonthSelector').addEventListener('change', renderAllReports);
         document.getElementById('btnExportPdf').addEventListener('click', exportReportToPDF);
       }
@@ -1347,7 +1364,7 @@
         } else if (viewName === 'categories') {
           renderCategoriesView();
         } else if (viewName === 'reports') {
-          populateReportMonthSelector();
+          populateReportPeriodSelector();
           renderAllReports();
         }
 
@@ -1422,13 +1439,13 @@
       }
 
       // =========================================================================
-      // EXCEL / CSV TEMPLATE & IMPORT (WITH NATIVE FALLBACK)
+      // EXCEL / CSV TEMPLATE & IMPORT (WITH AUTO MAIN CATEGORY RESOLVER)
       // =========================================================================
       function downloadEmptyTemplate() {
         const rows = [
           ['No.', 'Date', 'Main Category', 'sub-category', 'Amount', 'Note'],
           [1, '2026-12-01', 'بلايستيشن', 'أجهزة 5-7', 350, 'إيراد جلسات بلايستيشن'],
-          [2, '2026-12-01', 'كافيه ومشروبات', 'ستينج وفيوري', 140, 'مبيعات مشروبات طاقة'],
+          [2, '2026-12-01', '', 'ستينج وفيوري', 140, 'مثال: بند رئيسي فارغ وسيتم سحبه تلقائياً'],
           [3, '2026-12-01', 'تشغيل وصيانة', 'كهرباء وإنترنت', 500, 'سداد فاتورة الكهرباء']
         ];
 
@@ -1481,11 +1498,52 @@
         return s;
       }
 
+      // Resolve empty Main Category from existing Categories definition or historical Transactions
+      function resolveMainCategoryFromSystem(rawMainCat, subCatVal) {
+        const trimmedMain = String(rawMainCat || '').trim();
+        if (trimmedMain) return trimmedMain;
+
+        const trimmedSub = String(subCatVal || '').trim();
+        if (!trimmedSub) return 'غير مصنف';
+
+        const subLow = trimmedSub.toLowerCase();
+
+        // 1. Search in registered Categories & Sub-Categories structure
+        const matchedCat = categories.find(c =>
+          Array.isArray(c.subs) && c.subs.some(s => String(s).trim().toLowerCase() === subLow)
+        );
+        if (matchedCat && matchedCat.name) {
+          return matchedCat.name.trim();
+        }
+
+        // 2. Fallback: Search in historical stored transactions (most recent match)
+        for (let i = transactions.length - 1; i >= 0; i--) {
+          const tx = transactions[i];
+          if (
+            tx.subCategory &&
+            String(tx.subCategory).trim().toLowerCase() === subLow &&
+            tx.mainCategory &&
+            String(tx.mainCategory).trim() !== '' &&
+            String(tx.mainCategory).trim() !== 'غير مصنف'
+          ) {
+            return String(tx.mainCategory).trim();
+          }
+        }
+
+        return 'غير مصنف';
+      }
+
       function inferType(mainCat, subCat, rawAmt) {
         const mLow = String(mainCat || '').trim().toLowerCase();
         const sLow = String(subCat || '').trim().toLowerCase();
         const found = categories.find(c => c.name.trim().toLowerCase() === mLow);
         if (found) return found.type;
+
+        // Also check historical transaction type for same sub-category
+        if (sLow) {
+          const histTx = transactions.find(t => String(t.subCategory || '').trim().toLowerCase() === sLow);
+          if (histTx && histTx.type) return histTx.type;
+        }
 
         const expWords = ['مصروف', 'خارج', 'إيجار', 'ايجار', 'كهرباء', 'نت', 'إنترنت', 'صيانة', 'رواتب', 'مرتب', 'مشتريات', 'خامات', 'تشغيل', 'expense'];
         if (expWords.some(w => mLow.includes(w) || sLow.includes(w))) return 'expense';
@@ -1533,6 +1591,8 @@
               return;
             }
 
+            let autoResolvedCount = 0;
+
             pendingImportRows = jsonRows.map((row, idx) => {
               const keys = Object.keys(row);
               const getCol = (names) => {
@@ -1545,8 +1605,14 @@
 
               const noVal = getCol(['No.', 'No', 'رقم', 'م']) || (transactions.length + idx + 1);
               const dateVal = normalizeDateStr(getCol(['Date', 'التاريخ']));
-              const mainCatVal = String(getCol(['Main Category', 'MainCategory', 'البند الرئيسي']) || 'غير مصنف').trim();
+              const rawMainCat = String(getCol(['Main Category', 'MainCategory', 'البند الرئيسي']) || '').trim();
               const subCatVal = String(getCol(['sub-category', 'Sub Category', 'SubCategory', 'البند الفرعي']) || 'عام').trim();
+
+              const mainCatVal = resolveMainCategoryFromSystem(rawMainCat, subCatVal);
+              if (!rawMainCat && mainCatVal !== 'غير مصنف') {
+                autoResolvedCount++;
+              }
+
               const rawAmt = parseFloat(String(getCol(['Amount', 'القيمة', 'المبلغ'])).replace(/[^0-9.-]/g, '')) || 0;
               const noteVal = String(getCol(['Note', 'Notes', 'ملاحظة', 'ملاحظات']) || '').trim();
               const txType = inferType(mainCatVal, subCatVal, rawAmt);
@@ -1559,7 +1625,8 @@
                 subCategory: subCatVal,
                 amount: Math.abs(rawAmt),
                 type: txType,
-                note: noteVal
+                note: noteVal,
+                autoResolved: !rawMainCat && mainCatVal !== 'غير مصنف'
               };
             }).filter(r => r.amount > 0);
 
@@ -1569,7 +1636,10 @@
             }
 
             renderImportPreview();
-            showToast(`تم قراءة ${pendingImportRows.length} حركة بنجاح! راجعها ثم اضغط إضافة.`, 'info');
+            const extraMsg = autoResolvedCount > 0
+              ? ` (وتم إكمال البند الرئيسي تلقائياً لـ ${autoResolvedCount} حركة من بيانات النظام)`
+              : '';
+            showToast(`تم قراءة ${pendingImportRows.length} حركة بنجاح${extraMsg}!`, 'info');
           } catch (err) {
             showToast('تعذر قراءة الملف. تأكد من تنسيق الأعمدة.', 'error');
           }
@@ -1591,7 +1661,10 @@
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
             <td class="p-3 font-bold">${row.no}</td>
             <td class="p-3 font-mono text-xs">${row.date}</td>
-            <td class="p-3 font-bold">${row.mainCategory}</td>
+            <td class="p-3 font-bold">
+              <span>${row.mainCategory}</span>
+              ${row.autoResolved ? '<span class="mr-1.5 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-500 text-[10px] font-extrabold">تلقائي</span>' : ''}
+            </td>
             <td class="p-3">${row.subCategory}</td>
             <td class="p-3 font-black ${row.type === 'income' ? 'text-emerald-500' : 'text-rose-500'}">${formatCurrency(row.amount)}</td>
             <td class="p-3">
@@ -1636,14 +1709,15 @@
 
       function confirmImport(mode) {
         if (pendingImportRows.length === 0) return;
-        syncCategoriesFromRows(pendingImportRows);
+        const cleanRows = pendingImportRows.map(({ autoResolved, ...rest }) => rest);
+        syncCategoriesFromRows(cleanRows);
         if (mode === 'replace') {
-          transactions = [...pendingImportRows];
+          transactions = [...cleanRows];
         } else {
-          transactions = [...transactions, ...pendingImportRows];
+          transactions = [...transactions, ...cleanRows];
         }
         saveTransactions();
-        const count = pendingImportRows.length;
+        const count = cleanRows.length;
         cancelImportPreview();
         showToast(`تم حفظ ${count} حركة مالية بنجاح!`, 'success');
         navigateTo('reports');
@@ -1728,8 +1802,38 @@
       }
 
       // =========================================================================
-      // DATA RECORDS LOG (VIEW 2)
+      // DATA RECORDS LOG (VIEW 2) WITH SUB-CATEGORY FILTER
       // =========================================================================
+      function updateSubCategoryFilterOptions() {
+        const mainCatFilter = document.getElementById('recordMainCatFilter').value;
+        const subCatSelect = document.getElementById('recordSubCatFilter');
+        const prevSubVal = subCatSelect.value;
+
+        const subsSet = new Set();
+        transactions.forEach(t => {
+          if (mainCatFilter === 'all' || t.mainCategory === mainCatFilter) {
+            if (t.subCategory) subsSet.add(t.subCategory);
+          }
+        });
+
+        // Also include defined sub-categories from categories list
+        categories.forEach(c => {
+          if (mainCatFilter === 'all' || c.name === mainCatFilter) {
+            (c.subs || []).forEach(s => subsSet.add(s));
+          }
+        });
+
+        const sortedSubs = Array.from(subsSet);
+        subCatSelect.innerHTML = `<option value="all">كل البنود الفرعية</option>` +
+          sortedSubs.map(s => `<option value="${s}">${s}</option>`).join('');
+
+        if (prevSubVal && (prevSubVal === 'all' || subsSet.has(prevSubVal))) {
+          subCatSelect.value = prevSubVal;
+        } else {
+          subCatSelect.value = 'all';
+        }
+      }
+
       function populateRecordFilters() {
         const monthSelect = document.getElementById('recordMonthFilter');
         const mainCatSelect = document.getElementById('recordMainCatFilter');
@@ -1750,6 +1854,8 @@
         if (prevCatVal && (prevCatVal === 'all' || catsSet.has(prevCatVal))) {
           mainCatSelect.value = prevCatVal;
         }
+
+        updateSubCategoryFilterOptions();
       }
 
       function renderRecordsTable() {
@@ -1757,11 +1863,13 @@
         const monthFilter = document.getElementById('recordMonthFilter').value;
         const typeFilter = document.getElementById('recordTypeFilter').value;
         const mainCatFilter = document.getElementById('recordMainCatFilter').value;
+        const subCatFilter = document.getElementById('recordSubCatFilter').value;
 
         const filtered = transactions.filter(tx => {
           if (monthFilter !== 'all' && !tx.date.startsWith(monthFilter)) return false;
           if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
           if (mainCatFilter !== 'all' && tx.mainCategory !== mainCatFilter) return false;
+          if (subCatFilter !== 'all' && tx.subCategory !== subCatFilter) return false;
           if (search) {
             const hay = `${tx.no} ${tx.date} ${tx.mainCategory} ${tx.subCategory} ${tx.note}`.toLowerCase();
             if (!hay.includes(search)) return false;
@@ -1886,6 +1994,7 @@
 
         saveTransactions();
         closeEditModal();
+        populateRecordFilters();
         renderRecordsTable();
         showToast('تم تعديل الحركة المالية بنجاح!', 'success');
       }
@@ -1894,6 +2003,7 @@
         showConfirm('حذف حركة مالية', 'هل أنت متأكد من رغبتك في حذف هذه الحركة نهائياً؟', () => {
           transactions = transactions.filter(t => t.id !== txId);
           saveTransactions();
+          populateRecordFilters();
           renderRecordsTable();
           showToast('تم حذف الحركة بنجاح', 'info');
         });
@@ -2073,32 +2183,128 @@
       }
 
       // =========================================================================
-      // COMPREHENSIVE 6-PART REPORTS ENGINE (VIEW 4)
+      // COMPREHENSIVE 6-PART REPORTS ENGINE (MONTH / QUARTER / SEMESTER / YEAR)
       // =========================================================================
-      function populateReportMonthSelector() {
-        const selector = document.getElementById('reportMonthSelector');
-        const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
-        if (monthsSet.size === 0) {
-          monthsSet.add('2026-11');
+      function getPeriodKeyFromDate(dateStr, periodType) {
+        const y = dateStr.slice(0, 4);
+        const m = parseInt(dateStr.slice(5, 7), 10) || 1;
+        if (periodType === 'month') return `${y}-${String(m).padStart(2, '0')}`;
+        if (periodType === 'quarter') return `${y}-Q${Math.ceil(m / 3)}`;
+        if (periodType === 'semester') return `${y}-S${m <= 6 ? 1 : 2}`;
+        return `${y}`;
+      }
+
+      function formatPeriodLabelArabic(periodKey, periodType) {
+        if (!periodKey) return '--';
+        if (periodType === 'month') return formatYearMonthArabic(periodKey);
+        if (periodType === 'quarter') {
+          const [y, qPart] = periodKey.split('-');
+          const qNum = Number((qPart || 'Q1').replace('Q', ''));
+          const qNames = {
+            1: 'الربع الأول (Q1)',
+            2: 'الربع الثاني (Q2)',
+            3: 'الربع الثالث (Q3)',
+            4: 'الربع الرابع (Q4)'
+          };
+          return `${qNames[qNum] || qPart} ${y}`;
         }
-        const sorted = Array.from(monthsSet).sort().reverse();
+        if (periodType === 'semester') {
+          const [y, sPart] = periodKey.split('-');
+          const sNum = Number((sPart || 'S1').replace('S', ''));
+          return `${sNum === 1 ? 'النصف الأول (H1)' : 'النصف الثاني (H2)'} ${y}`;
+        }
+        return `سنة ${periodKey}`;
+      }
+
+      function formatPeriodShortLabel(periodKey, periodType) {
+        if (!periodKey) return '--';
+        if (periodType === 'month') {
+          const [y, mo] = periodKey.split('-').map(Number);
+          return `${ARABIC_MONTHS[mo - 1]} ${String(y).slice(2)}`;
+        }
+        if (periodType === 'quarter') {
+          const [y, qPart] = periodKey.split('-');
+          return `${qPart} ${String(y).slice(2)}`;
+        }
+        if (periodType === 'semester') {
+          const [y, sPart] = periodKey.split('-');
+          const hLabel = sPart === 'S1' ? 'H1' : 'H2';
+          return `${hLabel} ${String(y).slice(2)}`;
+        }
+        return `${periodKey}`;
+      }
+
+      function shiftPeriodKey(periodKey, periodType, yearDelta, stepDelta) {
+        if (periodType === 'month') {
+          const [y, m] = periodKey.split('-').map(Number);
+          const d = new Date(y + yearDelta, (m - 1) + stepDelta, 1);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+        if (periodType === 'quarter') {
+          const [yStr, qPart] = periodKey.split('-');
+          const y = Number(yStr) + yearDelta;
+          const q = Number(qPart.replace('Q', ''));
+          const totalQ = (y * 4 + (q - 1)) + stepDelta;
+          const newY = Math.floor(totalQ / 4);
+          const newQ = (((totalQ % 4) + 4) % 4) + 1;
+          return `${newY}-Q${newQ}`;
+        }
+        if (periodType === 'semester') {
+          const [yStr, sPart] = periodKey.split('-');
+          const y = Number(yStr) + yearDelta;
+          const s = Number(sPart.replace('S', ''));
+          const totalS = (y * 2 + (s - 1)) + stepDelta;
+          const newY = Math.floor(totalS / 2);
+          const newS = (((totalS % 2) + 2) % 2) + 1;
+          return `${newY}-S${newS}`;
+        }
+        const y = Number(periodKey) + yearDelta + stepDelta;
+        return `${y}`;
+      }
+
+      function getDefaultPeriodKey(periodType) {
+        if (periodType === 'month') return '2026-11';
+        if (periodType === 'quarter') return '2026-Q4';
+        if (periodType === 'semester') return '2026-S2';
+        return '2026';
+      }
+
+      function populateReportPeriodSelector() {
+        const periodType = document.getElementById('reportPeriodTypeSelector').value || 'month';
+        const selector = document.getElementById('reportMonthSelector');
+        const labelEl = document.getElementById('reportPeriodValueLabel');
+
+        const labelMap = {
+          month: 'اختر الشهر للتحليل والمقارنة:',
+          quarter: 'اختر الكوارتر (الربع السنوي) للتحليل والمقارنة:',
+          semester: 'اختر السمستر (النصف السنوي) للتحليل والمقارنة:',
+          year: 'اختر السنة للتحليل والمقارنة:'
+        };
+        if (labelEl) labelEl.textContent = labelMap[periodType] || labelMap.month;
+
+        const keysSet = new Set(transactions.map(t => getPeriodKeyFromDate(t.date, periodType)));
+        if (keysSet.size === 0) {
+          keysSet.add(getDefaultPeriodKey(periodType));
+        }
+
+        const sorted = Array.from(keysSet).sort().reverse();
         const prevSelected = selector.value;
-        selector.innerHTML = sorted.map(ym => `<option value="${ym}">${formatYearMonthArabic(ym)}</option>`).join('');
+        selector.innerHTML = sorted
+          .map(k => `<option value="${k}">${formatPeriodLabelArabic(k, periodType)}</option>`)
+          .join('');
+
+        const fallbackKey = getDefaultPeriodKey(periodType);
         if (prevSelected && sorted.includes(prevSelected)) {
           selector.value = prevSelected;
-        } else if (sorted.includes('2026-11')) {
-          selector.value = '2026-11';
+        } else if (sorted.includes(fallbackKey)) {
+          selector.value = fallbackKey;
+        } else if (sorted.length > 0) {
+          selector.value = sorted[0];
         }
       }
 
-      function shiftYearMonth(ym, yearDelta, monthDelta) {
-        const [y, m] = ym.split('-').map(Number);
-        const d = new Date(y + yearDelta, (m - 1) + monthDelta, 1);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      }
-
-      function getMonthMetrics(ym) {
-        const list = transactions.filter(t => t.date.startsWith(ym));
+      function getPeriodMetrics(periodKey, periodType) {
+        const list = transactions.filter(t => getPeriodKeyFromDate(t.date, periodType) === periodKey);
         let income = 0;
         let expense = 0;
         list.forEach(t => {
@@ -2106,7 +2312,7 @@
           else expense += t.amount;
         });
         return {
-          ym,
+          key: periodKey,
           list,
           income,
           expense,
@@ -2143,15 +2349,19 @@
       }
 
       function renderAllReports() {
-        const selectedYm = document.getElementById('reportMonthSelector').value || '2026-11';
-        const prevYm = shiftYearMonth(selectedYm, 0, -1);
-        const prev2Ym = shiftYearMonth(selectedYm, 0, -2);
-        const lastYearYm = shiftYearMonth(selectedYm, -1, 0);
+        const periodType = document.getElementById('reportPeriodTypeSelector').value || 'month';
+        const selectedKey = document.getElementById('reportMonthSelector').value || getDefaultPeriodKey(periodType);
 
-        const curLabel = formatYearMonthArabic(selectedYm);
-        const prevLabel = formatYearMonthArabic(prevYm);
-        const prev2Label = formatYearMonthArabic(prev2Ym);
-        const lastYrLabel = formatYearMonthArabic(lastYearYm);
+        const prevKey = shiftPeriodKey(selectedKey, periodType, 0, -1);
+        const prev2Key = shiftPeriodKey(selectedKey, periodType, 0, -2);
+        const lastYearKey = periodType === 'year'
+          ? shiftPeriodKey(selectedKey, periodType, -3, 0)
+          : shiftPeriodKey(selectedKey, periodType, -1, 0);
+
+        const curLabel = formatPeriodLabelArabic(selectedKey, periodType);
+        const prevLabel = formatPeriodLabelArabic(prevKey, periodType);
+        const prev2Label = formatPeriodLabelArabic(prev2Key, periodType);
+        const lastYrLabel = formatPeriodLabelArabic(lastYearKey, periodType);
 
         document.getElementById('reportHeaderPeriodLabel').textContent = curLabel;
         document.getElementById('reportGeneratedDate').textContent = new Date().toLocaleDateString('ar-EG', {
@@ -2160,10 +2370,10 @@
           day: 'numeric'
         });
 
-        const cur = getMonthMetrics(selectedYm);
-        const prev = getMonthMetrics(prevYm);
-        const prev2 = getMonthMetrics(prev2Ym);
-        const lastYr = getMonthMetrics(lastYearYm);
+        const cur = getPeriodMetrics(selectedKey, periodType);
+        const prev = getPeriodMetrics(prevKey, periodType);
+        const prev2 = getPeriodMetrics(prev2Key, periodType);
+        const lastYr = getPeriodMetrics(lastYearKey, periodType);
 
         document.getElementById('cardCurMonthIncLabel').textContent = `إجمالي الداخل (${curLabel})`;
         document.getElementById('cardCurMonthExpLabel').textContent = `إجمالي الخارج (${curLabel})`;
@@ -2233,7 +2443,7 @@
         renderTopItemsComparison(cur.list, prev.list, lastYr.list, 'income', 'part4TopRevenueBody', false);
         renderTopItemsComparison(cur.list, prev.list, lastYr.list, 'expense', 'part5TopExpenseBody', true);
 
-        renderSvgTrajectoryAndHealth(selectedYm, cur);
+        renderSvgTrajectoryAndHealth(selectedKey, periodType, cur);
       }
 
       function renderCategoryBreakdown(txList, type, level, topNameId, topValId, peakDateId, peakValId, listId, colorTheme) {
@@ -2269,7 +2479,7 @@
 
         const listEl = document.getElementById(listId);
         if (sortedCats.length === 0) {
-          listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-4">لا توجد حركات مسجلة في هذا الشهر</div>`;
+          listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-4">لا توجد حركات مسجلة في هذه الفترة</div>`;
           return;
         }
 
@@ -2338,18 +2548,17 @@
         }).join('');
       }
 
-      function renderSvgTrajectoryAndHealth(selectedYm, cur) {
-        const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
-        monthsSet.add(selectedYm);
-        let timeline = Array.from(monthsSet).sort();
+      function renderSvgTrajectoryAndHealth(selectedKey, periodType, cur) {
+        const periodsSet = new Set(transactions.map(t => getPeriodKeyFromDate(t.date, periodType)));
+        periodsSet.add(selectedKey);
+        let timeline = Array.from(periodsSet).sort();
         if (timeline.length > 10) timeline = timeline.slice(-10);
 
-        const series = timeline.map(ym => {
-          const m = getMonthMetrics(ym);
-          const [y, mo] = ym.split('-').map(Number);
+        const series = timeline.map(k => {
+          const m = getPeriodMetrics(k, periodType);
           return {
-            ym,
-            shortLabel: `${ARABIC_MONTHS[mo - 1]} ${String(y).slice(2)}`,
+            key: k,
+            shortLabel: formatPeriodShortLabel(k, periodType),
             income: m.income,
             expense: m.expense,
             profit: m.profit
@@ -2398,7 +2607,7 @@
         let dotsHtml = '';
         series.forEach((s, i) => {
           const x = getX(i).toFixed(1);
-          const isCurrent = s.ym === selectedYm;
+          const isCurrent = s.key === selectedKey;
           xLabelsHtml += `
             <text x="${x}" y="${height - 10}" text-anchor="middle" fill="${isCurrent ? '#8B5CF6' : labelFill}" font-weight="${isCurrent ? '900' : '600'}" font-size="10" font-family="Cairo, sans-serif">${s.shortLabel}</text>
           `;
@@ -2437,8 +2646,8 @@
         if (cur.income === 0 && cur.expense === 0) {
           badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-slate-500/20 text-slate-400';
           badge.textContent = 'لا توجد بيانات كافية';
-          headline.textContent = 'في انتظار تسجيل حركات هذا الشهر';
-          narrative.textContent = 'قم برفع شيت الإكسيل الخاص بهذا الشهر لعرض التقييم الذكي لمسار الأرباح والمصروفات.';
+          headline.textContent = 'في انتظار تسجيل حركات هذه الفترة';
+          narrative.textContent = 'قم برفع شيت الإكسيل الخاص بهذه الفترة لعرض التقييم الذكي لمسار الأرباح والمصروفات.';
           recs.innerHTML = `<div class="font-bold text-purple-400">نصيحة: ابدأ برفع ملف إكسيل أو تحميل البيانات التجريبية.</div>`;
           return;
         }
@@ -2457,7 +2666,7 @@
           badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-cyan-500/20 text-cyan-500';
           badge.textContent = 'ضمن النطاق الصحي للبيزنس';
           headline.textContent = `يوجد مكسب مستقر بقيمة ${formatCurrency(cur.profit)} (هامش ${profitMargin}%)`;
-          narrative.textContent = `المشروع يحقق أرباحاً إيجابية ومصروفاتك تمثل ${expenseRatio}% من إجمالي الدخل، وهو ضمن النطاق الآمن والمقبول للتشغيل الشهري.`;
+          narrative.textContent = `المشروع يحقق أرباحاً إيجابية ومصروفاتك تمثل ${expenseRatio}% من إجمالي الدخل، وهو ضمن النطاق الآمن والمقبول للتشغيل.`;
           recs.innerHTML = `
             <div class="font-black text-cyan-500 mb-1"><i class="fa-solid fa-lightbulb ml-1"></i> توصيات التحسين:</div>
             <div>• ركّز على رفع مبيعات المشروبات عالية الهامش (ستينج، عصائر فريش) أثناء ساعات الذروة.</div>
@@ -2467,7 +2676,7 @@
           badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-500';
           badge.textContent = 'تحذير مبكر (هامش ضعيف)';
           headline.textContent = `مكسب محدود جداً (${formatCurrency(cur.profit)}) — المصروفات تلتهم ${expenseRatio}%`;
-          narrative.textContent = `رغم عدم وجود خسارة رقمية، إلا أن هامش الربح (${profitMargin}%) منخفض وأقل من النطاق المثالي للبيزنس. أي زيادة طارئة قد تنقل الشهر لمنطقة الخطر.`;
+          narrative.textContent = `رغم عدم وجود خسارة رقمية، إلا أن هامش الربح (${profitMargin}%) منخفض وأقل من النطاق المثالي للبيزنس. أي زيادة طارئة قد تنقل الفترة لمنطقة الخطر.`;
           recs.innerHTML = `
             <div class="font-black text-amber-500 mb-1"><i class="fa-solid fa-triangle-exclamation ml-1"></i> خطة تصحيح المسار:</div>
             <div>• راجع أعلى بنود المصروفات في الجزء الثالث فوراً وقلل الهدر.</div>
@@ -2502,7 +2711,7 @@
       function backupData() {
         const payload = {
           app: 'Glitch Reports',
-          version: '2.0',
+          version: '2.1',
           exportedAt: new Date().toISOString(),
           categories,
           transactions
