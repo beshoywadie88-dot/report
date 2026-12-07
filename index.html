@@ -3,144 +3,145 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تقارير جليتش — Glitch Reports</title>
+  <title>تقارير جليتش | Glitch Reports</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#000000">
+  <!-- Google Fonts: Cairo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <script>
-    tailwind.config = {
+    window.tailwind = window.tailwind || {};
+    window.tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            cairo: ['Cairo', 'sans-serif']
+            sans: ['Cairo', 'sans-serif'],
           },
           colors: {
             glitch: {
-              darkBg: '#09090F',
-              darkCard: '#12121E',
-              darkBorder: '#24243A',
-              lightBg: '#F4F6FB',
-              lightCard: '#FFFFFF',
-              lightBorder: '#E2E8F0'
+              purple: '#8B5CF6',
+              cyan: '#06B6D4',
+              emerald: '#10B981',
+              amber: '#F59E0B',
+              rose: '#F43F5E',
+              darkBg: '#090D16',
+              darkCard: '#111827',
+              darkBorder: '#1F2937',
             }
           }
         }
       }
     };
   </script>
+
+  <!-- SheetJS (xlsx) - Loaded safely with native CSV fallback -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+
   <style>
+    * {
+      box-sizing: border-box;
+    }
     body {
       font-family: 'Cairo', sans-serif;
-      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.45);
+      border-radius: 999px;
     }
     .glitch-gradient {
-      background: linear-gradient(135deg, #7C3AED 0%, #06B6D4 55%, #10B981 100%);
+      background: linear-gradient(135deg, #8B5CF6 0%, #06B6D4 50%, #10B981 100%);
     }
     .card-hover {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
     }
     .card-hover:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 20px 35px -12px rgba(124, 58, 237, 0.32);
+      transform: translateY(-4px);
     }
+
+    /* Native Browser Print / PDF Export Styling (Exact Screen Fidelity) */
     @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
       body {
-        background: #FFFFFF !important;
-        color: #0F172A !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
       }
       .no-print {
         display: none !important;
       }
-      main {
-        max-width: 100% !important;
-        padding: 0 !important;
-        margin: 0 !important;
-      }
-      body.print-records-mode #view-records {
+      #view-reports {
         display: block !important;
-      }
-      body.print-records-mode #view-records .rounded-3xl,
-      body.print-records-mode #view-records .rounded-2xl {
-        background: #FFFFFF !important;
-        color: #0F172A !important;
-        border-color: #CBD5E1 !important;
-        box-shadow: none !important;
-      }
-      body.print-records-mode #view-records thead {
-        background: #F1F5F9 !important;
-        color: #0F172A !important;
-      }
-      body:not(.print-records-mode) #view-reports {
-        display: block !important;
-      }
-      body:not(.print-records-mode) #printableReportArea {
-        display: block !important;
-        width: 100% !important;
-      }
-      body:not(.print-records-mode) #printableReportArea .rounded-3xl,
-      body:not(.print-records-mode) #printableReportArea .rounded-2xl {
-        background: #FFFFFF !important;
-        color: #0F172A !important;
-        border-color: #CBD5E1 !important;
-        box-shadow: none !important;
-      }
-      body:not(.print-records-mode) #printableReportArea .bg-gradient-to-l {
-        background: #1E1B4B !important;
-        color: #FFFFFF !important;
       }
       .pdf-section {
-        break-inside: avoid;
         page-break-inside: avoid;
-        margin-bottom: 18px !important;
-      }
-      table {
-        break-inside: auto;
-      }
-      tr {
         break-inside: avoid;
-        page-break-inside: avoid;
+        margin-bottom: 14px !important;
+        box-shadow: none !important;
       }
-      @page {
-        size: A4 portrait;
-        margin: 12mm;
+      .dark .bg-glitch-darkCard,
+      .bg-white {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      .dark .text-slate-300,
+      .dark .text-slate-400 {
+        color: #475569 !important;
       }
     }
   </style>
 </head>
-<body class="bg-glitch-lightBg text-slate-900 dark:bg-glitch-darkBg dark:text-slate-100 min-h-screen selection:bg-purple-500 selection:text-white">
+<body class="bg-slate-50 text-slate-900 dark:bg-glitch-darkBg dark:text-slate-100 min-h-screen transition-colors duration-200">
 
-  <div id="toastContainer" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="no-print fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-6 shadow-2xl space-y-5">
-      <div class="flex items-center gap-3 text-amber-500">
-        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 flex items-center justify-center text-xl">
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center text-lg">
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
         <h3 id="confirmTitle" class="text-lg font-extrabold">تأكيد الإجراء</h3>
       </div>
-      <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
-      <div class="flex justify-end gap-3 pt-2">
+      <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300 mb-6 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-3">
         <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">إلغاء</button>
-        <button type="button" id="confirmOkBtn" class="px-5 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-lg shadow-rose-600/25 transition">تأكيد</button>
+        <button type="button" id="confirmOkBtn" class="px-5 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-lg transition">تأكيد</button>
       </div>
     </div>
   </div>
 
-  <div id="editModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="w-full max-w-lg rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h3 class="text-lg font-extrabold flex items-center gap-2 text-cyan-500">
-          <i class="fa-solid fa-pen-to-square"></i>
+  <!-- Edit Transaction Modal -->
+  <div id="editModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-lg font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-purple-500"></i>
           <span>تعديل حركة مالية</span>
         </h3>
-        <button type="button" id="closeEditModalBtn" class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center hover:bg-rose-500 hover:text-white transition">
+        <button type="button" id="closeEditModalBtn" class="w-8 h-8 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
@@ -192,8 +193,10 @@
     </div>
   </div>
 
+  <!-- Top Navigation Header -->
   <header class="no-print sticky top-0 z-40 backdrop-blur-xl bg-white/90 dark:bg-glitch-darkBg/90 border-b border-slate-200 dark:border-glitch-darkBorder">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Logo -->
       <div id="brandHomeLink" class="flex items-center gap-3 cursor-pointer group">
         <div class="w-11 h-11 rounded-2xl glitch-gradient flex items-center justify-center text-white text-xl shadow-lg shadow-purple-500/30 group-hover:scale-105 transition">
           <i class="fa-solid fa-gamepad"></i>
@@ -207,38 +210,46 @@
         </div>
       </div>
 
+      <!-- Global Utility Buttons -->
       <div class="flex flex-wrap items-center gap-2">
+        <!-- Connection Status Badge (Online / Offline) -->
         <div id="connStatusBadge" title="حالة الاتصال والمزامنة السحابية" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
           <span id="connStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
           <span id="connStatusText">متصل • أونلاين</span>
         </div>
 
+        <!-- Home Button (Shown on sub-pages) -->
         <button type="button" id="headerHomeBtn" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-purple-600 text-white shadow-md hover:bg-purple-700 transition">
           <i class="fa-solid fa-house"></i>
           <span>الرئيسية</span>
         </button>
 
+        <!-- Download Empty Excel Template -->
         <button type="button" id="btnDownloadTemplate" title="تحميل شيت إكسيل فارغ بالأعمدة المطلوبة" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-white transition">
           <i class="fa-solid fa-file-excel"></i>
           <span class="hidden md:inline">شيت إكسيل فارغ</span>
         </button>
 
+        <!-- Backup JSON -->
         <button type="button" id="btnBackupData" title="نسخ احتياطي للبيانات" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500 hover:text-white transition">
           <i class="fa-solid fa-download"></i>
           <span class="hidden sm:inline">نسخ احتياطي</span>
         </button>
 
+        <!-- Restore JSON -->
         <button type="button" id="btnRestoreTrigger" title="استعادة البيانات من نسخة احتياطية" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500 hover:text-white transition">
           <i class="fa-solid fa-rotate-left"></i>
           <span class="hidden sm:inline">استعادة البيانات</span>
         </button>
         <input type="file" id="restoreFileInput" accept=".json" class="hidden" />
 
-        <button type="button" id="btnResetApp" title="مسح السجلات والبيانات مع الإبقاء على البنود" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-600 hover:text-white transition">
+        <!-- Reset App -->
+        <button type="button" id="btnResetApp" title="مسح البرنامج وتصفير كافة البيانات" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-600 hover:text-white transition">
           <i class="fa-solid fa-power-off"></i>
           <span class="hidden sm:inline">مسح البرنامج</span>
         </button>
 
+        <!-- Dark / Light Mode Toggle -->
         <button type="button" id="themeToggleBtn" title="تبديل الوضع النهاري والليلي" class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-200/80 dark:bg-slate-800 text-amber-500 dark:text-cyan-400 hover:scale-105 transition">
           <i id="themeIcon" class="fa-solid fa-sun text-base"></i>
         </button>
@@ -246,9 +257,14 @@
     </div>
   </header>
 
+  <!-- Main Content Container -->
   <main class="max-w-7xl mx-auto px-4 py-6 sm:py-8">
 
+    <!-- ========================================================= -->
+    <!-- VIEW 0: MAIN HOME DASHBOARD (4 CORE ICONS)                -->
+    <!-- ========================================================= -->
     <section id="view-home" class="space-y-8">
+      <!-- Hero Welcome Banner -->
       <div class="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-purple-900 via-slate-900 to-cyan-950 text-white shadow-2xl border border-purple-500/30">
         <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div class="space-y-2 max-w-2xl">
@@ -261,6 +277,7 @@
               ارفع ملفات الإكسيل اليومية لحسابات البلايستيشن والكافيه واحصل فوراً على تقارير مقارنة شاملة، تحليل أعلى الإيرادات والمصروفات، ومسار الربحية بضغطة زر.
             </p>
           </div>
+          <!-- Live Counter Pill -->
           <div class="flex items-center gap-5 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 w-full md:w-auto justify-around">
             <div class="text-center">
               <div class="text-xs text-slate-300 font-semibold">إجمالي السجلات</div>
@@ -275,7 +292,9 @@
         </div>
       </div>
 
+      <!-- THE 4 CORE NAVIGATION CARDS -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+        <!-- Icon 1: تسجيل البيانات -->
         <div id="cardNavImport" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-slate-200/80 dark:border-glitch-darkBorder hover:border-emerald-500 shadow-xl">
           <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-emerald-400 to-teal-500"></div>
           <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-emerald-500 group-hover:text-white transition-all duration-200">
@@ -292,6 +311,7 @@
           </div>
         </div>
 
+        <!-- Icon 2: سجل البيانات -->
         <div id="cardNavRecords" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-slate-200/80 dark:border-glitch-darkBorder hover:border-cyan-500 shadow-xl">
           <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-cyan-400 to-blue-500"></div>
           <div class="w-16 h-16 rounded-2xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-cyan-500 group-hover:text-white transition-all duration-200">
@@ -308,6 +328,7 @@
           </div>
         </div>
 
+        <!-- Icon 3: تسجيل البنود الرئيسية والفرعية -->
         <div id="cardNavCategories" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-slate-200/80 dark:border-glitch-darkBorder hover:border-amber-500 shadow-xl">
           <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-amber-400 to-orange-500"></div>
           <div class="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white transition-all duration-200">
@@ -324,6 +345,7 @@
           </div>
         </div>
 
+        <!-- Icon 4: التقارير -->
         <div id="cardNavReports" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-purple-500/40 hover:border-purple-500 shadow-xl shadow-purple-500/10">
           <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-purple-500 via-pink-500 to-rose-500"></div>
           <div class="w-16 h-16 rounded-2xl bg-purple-500/15 text-purple-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-purple-600 group-hover:text-white transition-all duration-200">
@@ -342,6 +364,9 @@
       </div>
     </section>
 
+    <!-- ========================================================= -->
+    <!-- VIEW 1: DATA IMPORT VIA EXCEL / CSV                       -->
+    <!-- ========================================================= -->
     <section id="view-import" class="hidden space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -363,19 +388,21 @@
         </div>
       </div>
 
+      <!-- Drag & Drop Upload Box -->
       <div id="dropZone" class="cursor-pointer rounded-3xl border-2 border-dashed border-emerald-500/50 hover:border-emerald-500 bg-white dark:bg-glitch-darkCard p-8 sm:p-12 text-center transition-all hover:bg-emerald-500/5">
         <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
         <div class="w-20 h-20 mx-auto rounded-3xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-4xl mb-4">
           <i class="fa-solid fa-cloud-arrow-up"></i>
         </div>
         <h3 class="text-lg sm:text-xl font-extrabold mb-1">اسحب ملف الإكسيل هنا أو اضغط لاختيار الملف</h3>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4">يدعم صيغ .xlsx و .xls و .csv — يتم التعرف تلقائياً على الداخل والخارج وبناءً على البند الفرعي إذا تُرك الرئيسي فارغاً</p>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4">يدعم صيغ .xlsx و .xls و .csv — يتم التعرف تلقائياً على الداخل والخارج بناءً على البنود الرئيسية</p>
         <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold shadow-lg">
           <i class="fa-solid fa-folder-open"></i>
           <span>اختيار ملف من الجهاز</span>
         </span>
       </div>
 
+      <!-- Preview Imported Data Before Saving -->
       <div id="importPreviewCard" class="hidden rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-6 shadow-xl space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
@@ -417,6 +444,9 @@
       </div>
     </section>
 
+    <!-- ========================================================= -->
+    <!-- VIEW 2: DATA RECORDS LOG                                  -->
+    <!-- ========================================================= -->
     <section id="view-records" class="hidden space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -424,13 +454,9 @@
             <i class="fa-solid fa-table-list text-cyan-500"></i>
             <span>سجل البيانات الكامل</span>
           </h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400">الأعمدة بالترتيب: No. | Date | Main Category | sub-category | Amount | Note — مع أزرار الترتيب التصاعدي والتنازلي لكل عمود</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">الأعمدة بالترتيب: No. | Date | Main Category | sub-category | Amount | Note</p>
         </div>
-        <div class="no-print flex flex-wrap items-center gap-2">
-          <button type="button" id="btnExportRecordsPdf" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-purple-600 to-rose-600 hover:opacity-95 text-white flex items-center gap-1.5 shadow-md transition">
-            <i class="fa-solid fa-file-pdf"></i>
-            <span>تصدير PDF</span>
-          </button>
+        <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="btnExportRecordsExcel" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-md transition">
             <i class="fa-solid fa-file-export"></i>
             <span>تصدير السجل إكسيل</span>
@@ -442,7 +468,8 @@
         </div>
       </div>
 
-      <div class="no-print rounded-2xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-4 shadow-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <!-- Filter Bar -->
+      <div class="rounded-2xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-4 shadow-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3 text-slate-400 text-sm"></i>
           <input type="text" id="recordSearchInput" placeholder="بحث برقم الحركة، البند، أو الملاحظة..." class="w-full pr-10 pl-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm" />
@@ -466,6 +493,7 @@
         </div>
       </div>
 
+      <!-- Summary Strip for Filtered Records -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-2xl p-4 bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
           <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">إجمالي الداخل المعروض</span>
@@ -481,66 +509,19 @@
         </div>
       </div>
 
+      <!-- Records Table -->
       <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder shadow-xl overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-right text-xs sm:text-sm">
             <thead class="bg-slate-100 dark:bg-slate-900/90 font-extrabold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th class="p-3.5">
-                  <div class="inline-flex items-center gap-1.5">
-                    <span>No.</span>
-                    <button type="button" data-sort-col="no" title="ترتيب تصاعدي / تنازلي حسب رقم الحركة" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
-                      <i class="fa-solid fa-sort"></i>
-                      <span class="sort-dir-label hidden"></span>
-                    </button>
-                  </div>
-                </th>
-                <th class="p-3.5">
-                  <div class="inline-flex items-center gap-1.5">
-                    <span>Date</span>
-                    <button type="button" data-sort-col="date" title="ترتيب تصاعدي / تنازلي حسب التاريخ" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
-                      <i class="fa-solid fa-sort"></i>
-                      <span class="sort-dir-label hidden"></span>
-                    </button>
-                  </div>
-                </th>
-                <th class="p-3.5">
-                  <div class="inline-flex items-center gap-1.5">
-                    <span>Main Category</span>
-                    <button type="button" data-sort-col="mainCategory" title="ترتيب تصاعدي / تنازلي حسب البند الرئيسي" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
-                      <i class="fa-solid fa-sort"></i>
-                      <span class="sort-dir-label hidden"></span>
-                    </button>
-                  </div>
-                </th>
-                <th class="p-3.5">
-                  <div class="inline-flex items-center gap-1.5">
-                    <span>sub-category</span>
-                    <button type="button" data-sort-col="subCategory" title="ترتيب تصاعدي / تنازلي حسب البند الفرعي" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
-                      <i class="fa-solid fa-sort"></i>
-                      <span class="sort-dir-label hidden"></span>
-                    </button>
-                  </div>
-                </th>
-                <th class="p-3.5">
-                  <div class="inline-flex items-center gap-1.5">
-                    <span>Amount</span>
-                    <button type="button" data-sort-col="amount" title="ترتيب تصاعدي / تنازلي حسب القيمة" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
-                      <i class="fa-solid fa-sort"></i>
-                      <span class="sort-dir-label hidden"></span>
-                    </button>
-                  </div>
-                </th>
-                <th class="p-3.5">
-                  <div class="inline-flex items-center gap-1.5">
-                    <span>Note</span>
-                    <button type="button" data-sort-col="note" title="ترتيب تصاعدي / تنازلي حسب الملاحظة" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
-                      <i class="fa-solid fa-sort"></i>
-                      <span class="sort-dir-label hidden"></span>
-                    </button>
-                  </div>
-                </th>
-                <th class="no-print p-3.5 text-center">إجراءات</th>
+                <th class="p-3.5">No.</th>
+                <th class="p-3.5">Date</th>
+                <th class="p-3.5">Main Category</th>
+                <th class="p-3.5">sub-category</th>
+                <th class="p-3.5">Amount</th>
+                <th class="p-3.5">Note</th>
+                <th class="p-3.5 text-center">إجراءات</th>
               </tr>
             </thead>
             <tbody id="recordsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
@@ -549,6 +530,9 @@
       </div>
     </section>
 
+    <!-- ========================================================= -->
+    <!-- VIEW 3: MAIN & SUB-CATEGORIES MANAGEMENT                  -->
+    <!-- ========================================================= -->
     <section id="view-categories" class="hidden space-y-6">
       <div>
         <h2 class="text-2xl font-black flex items-center gap-2">
@@ -558,6 +542,7 @@
         <p class="text-sm text-slate-500 dark:text-slate-400">حدد كل بند رئيسي وهل هو (داخل / إيراد) أو (خارج / مصروف) وأضف البنود الفرعية التابعة له</p>
       </div>
 
+      <!-- Add New Main Category Form -->
       <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-6 shadow-xl">
         <h3 class="text-base font-extrabold mb-4 flex items-center gap-2 text-amber-500">
           <i class="fa-solid fa-folder-plus"></i>
@@ -583,10 +568,15 @@
         </form>
       </div>
 
+      <!-- Categories Grid -->
       <div id="categoriesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
     </section>
 
+    <!-- ========================================================= -->
+    <!-- VIEW 4: COMPREHENSIVE 6-PART REPORTS + PDF EXPORT         -->
+    <!-- ========================================================= -->
     <section id="view-reports" class="hidden space-y-6">
+      <!-- Report Controls Header (Hidden during print/PDF) -->
       <div class="no-print rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-xl flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3">
           <div class="w-11 h-11 rounded-2xl bg-purple-500/15 text-purple-500 flex items-center justify-center text-xl">
@@ -606,7 +596,9 @@
         </div>
       </div>
 
+      <!-- PRINTABLE REPORT CANVAS -->
       <div id="printableReportArea" class="space-y-8 rounded-3xl">
+        <!-- Report Masthead Banner -->
         <div class="pdf-section rounded-3xl p-6 bg-gradient-to-l from-purple-900 via-slate-900 to-cyan-950 text-white border border-purple-500/30 shadow-xl flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center gap-4">
             <div class="w-14 h-14 rounded-2xl glitch-gradient flex items-center justify-center text-2xl shadow-lg">
@@ -623,6 +615,7 @@
           </div>
         </div>
 
+        <!-- PART 1: FINANCIAL SUMMARY & TIME COMPARISONS -->
         <div class="pdf-section space-y-4">
           <div class="flex items-center gap-3">
             <span class="w-8 h-8 rounded-xl bg-purple-600 text-white font-black flex items-center justify-center text-sm">1</span>
@@ -630,6 +623,7 @@
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Total Income -->
             <div class="rounded-3xl p-5 bg-white dark:bg-glitch-darkCard border-2 border-emerald-500/40 shadow-lg">
               <div class="flex items-center justify-between mb-2">
                 <span id="cardCurMonthIncLabel" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">إجمالي الداخل</span>
@@ -652,6 +646,7 @@
               </div>
             </div>
 
+            <!-- Total Expenses -->
             <div class="rounded-3xl p-5 bg-white dark:bg-glitch-darkCard border-2 border-rose-500/40 shadow-lg">
               <div class="flex items-center justify-between mb-2">
                 <span id="cardCurMonthExpLabel" class="text-xs font-extrabold text-rose-600 dark:text-rose-400">إجمالي الخارج</span>
@@ -674,6 +669,7 @@
               </div>
             </div>
 
+            <!-- Net Profit -->
             <div class="rounded-3xl p-5 bg-white dark:bg-glitch-darkCard border-2 border-purple-500/50 shadow-lg">
               <div class="flex items-center justify-between mb-2">
                 <span id="cardCurMonthProfLabel" class="text-xs font-extrabold text-purple-600 dark:text-purple-400">صافي الربح</span>
@@ -697,6 +693,7 @@
             </div>
           </div>
 
+          <!-- Detailed Monthly & Year-over-Year Comparison Table -->
           <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-lg overflow-x-auto">
             <h4 class="text-sm font-extrabold mb-3 text-cyan-500 flex items-center gap-2">
               <i class="fa-solid fa-scale-balanced"></i>
@@ -720,6 +717,7 @@
           </div>
         </div>
 
+        <!-- PART 2: REVENUE / INPUTS REPORT (MAIN & SUB) -->
         <div class="pdf-section space-y-4">
           <div class="flex items-center gap-3">
             <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center text-sm">2</span>
@@ -727,6 +725,7 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 2A: Main Categories Revenue -->
             <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-emerald-500/30 p-5 shadow-lg space-y-4">
               <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <h4 class="font-black text-base text-emerald-500">أولاً: المدخلات حسب التصنيف الرئيسي</h4>
@@ -747,6 +746,7 @@
               <div id="incMainRankingList" class="space-y-3"></div>
             </div>
 
+            <!-- 2B: Sub-Categories Revenue -->
             <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-emerald-500/30 p-5 shadow-lg space-y-4">
               <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <h4 class="font-black text-base text-emerald-500">ثانياً: المدخلات حسب التصنيف الفرعي</h4>
@@ -769,6 +769,7 @@
           </div>
         </div>
 
+        <!-- PART 3: EXPENSES REPORT (MAIN & SUB) -->
         <div class="pdf-section space-y-4">
           <div class="flex items-center gap-3">
             <span class="w-8 h-8 rounded-xl bg-rose-600 text-white font-black flex items-center justify-center text-sm">3</span>
@@ -776,6 +777,7 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 3A: Main Categories Expenses -->
             <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-rose-500/30 p-5 shadow-lg space-y-4">
               <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <h4 class="font-black text-base text-rose-500">أولاً: المصروفات حسب التصنيف الرئيسي</h4>
@@ -796,6 +798,7 @@
               <div id="expMainRankingList" class="space-y-3"></div>
             </div>
 
+            <!-- 3B: Sub-Categories Expenses -->
             <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-rose-500/30 p-5 shadow-lg space-y-4">
               <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <h4 class="font-black text-base text-rose-500">ثانياً: المصروفات حسب التصنيف الفرعي</h4>
@@ -818,6 +821,7 @@
           </div>
         </div>
 
+        <!-- PART 4: TOP REVENUE ITEMS COMPARISON -->
         <div class="pdf-section space-y-4">
           <div class="flex items-center gap-3">
             <span class="w-8 h-8 rounded-xl bg-cyan-600 text-white font-black flex items-center justify-center text-sm">4</span>
@@ -840,6 +844,7 @@
           </div>
         </div>
 
+        <!-- PART 5: TOP EXPENSE ITEMS COMPARISON -->
         <div class="pdf-section space-y-4">
           <div class="flex items-center gap-3">
             <span class="w-8 h-8 rounded-xl bg-amber-600 text-white font-black flex items-center justify-center text-sm">5</span>
@@ -862,6 +867,7 @@
           </div>
         </div>
 
+        <!-- PART 6: BUSINESS TRAJECTORY & HEALTH DIAGNOSTICS (PURE SVG CHART) -->
         <div class="pdf-section space-y-4">
           <div class="flex items-center gap-3">
             <span class="w-8 h-8 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-black flex items-center justify-center text-sm">6</span>
@@ -869,6 +875,7 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Custom Interactive SVG Trajectory Chart -->
             <div class="lg:col-span-7 rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-lg flex flex-col justify-between">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h4 class="text-sm font-extrabold flex items-center gap-2 text-purple-500">
@@ -884,6 +891,7 @@
               <div id="svgTrajectoryContainer" class="w-full overflow-x-auto"></div>
             </div>
 
+            <!-- Smart Diagnostic Health Card -->
             <div class="lg:col-span-5 rounded-3xl bg-white dark:bg-glitch-darkCard border-2 border-purple-500/30 p-6 shadow-lg flex flex-col justify-between space-y-4">
               <div>
                 <div class="flex items-center justify-between mb-3">
@@ -894,6 +902,7 @@
                 <p id="healthNarrative" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
               </div>
 
+              <!-- Key Ratios Progress Bars -->
               <div class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <div>
                   <div class="flex justify-between text-xs font-bold mb-1">
@@ -915,6 +924,7 @@
                 </div>
               </div>
 
+              <!-- Actionable Recommendations -->
               <div id="healthRecommendations" class="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/25 text-xs space-y-1.5"></div>
             </div>
           </div>
@@ -946,6 +956,9 @@
     (function () {
       'use strict';
 
+      // =========================================================================
+      // CONSTANTS & INITIAL CATEGORIES
+      // =========================================================================
       const STORAGE_KEYS = {
         TRANSACTIONS: 'glitch_reports_tx_v3',
         CATEGORIES: 'glitch_reports_cat_v3',
@@ -1002,11 +1015,9 @@
       let pendingImportRows = [];
       let currentView = 'home';
 
-      let recordSortState = {
-        column: 'date',
-        direction: 'desc'
-      };
-
+      // =========================================================================
+      // ONLINE / OFFLINE CONNECTION INDICATOR
+      // =========================================================================
       function initConnectionIndicator() {
         const badge = document.getElementById('connStatusBadge');
         const dot = document.getElementById('connStatusDot');
@@ -1041,6 +1052,9 @@
         renderStatus();
       }
 
+      // =========================================================================
+      // SAFE STORAGE, REALTIME SYNC & INITIALIZATION
+      // =========================================================================
       function safeGetStorage(key) {
         try {
           return window.localStorage.getItem(key);
@@ -1052,7 +1066,9 @@
       function safeSetStorage(key, val) {
         try {
           window.localStorage.setItem(key, val);
-        } catch (e) {}
+        } catch (e) {
+          // Ignore storage quota errors in sandboxed iframes
+        }
         if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
           const safeKey = encodeURIComponent(key).replace(/\./g, '%2E');
           db.ref('glitch_report_storage/' + safeKey).set(val);
@@ -1102,12 +1118,17 @@
       function applyCloudPayload(cloudData) {
         if (!cloudData || typeof cloudData !== 'object') return false;
         let hasAnyCloudData = false;
+        let anyChanged = false;
 
         Object.keys(cloudData).forEach((safeKey) => {
           const key = decodeURIComponent(safeKey);
           const val = cloudData[safeKey];
           if (val !== null && val !== undefined) {
             hasAnyCloudData = true;
+            const currentLocal = safeGetStorage(key);
+            if (currentLocal !== val) {
+              anyChanged = true;
+            }
             try {
               window.localStorage.setItem(key, val);
             } catch (e) {}
@@ -1121,7 +1142,9 @@
           window.localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
         } catch (e) {}
 
-        refreshActiveViewInstant();
+        if (anyChanged || true) {
+          refreshActiveViewInstant();
+        }
         return true;
       }
 
@@ -1145,6 +1168,7 @@
               const cloudData = snapshot.val();
               const loadedFromCloud = applyCloudPayload(cloudData);
 
+              // فقط إذا كانت قاعدة البيانات السحابية فارغة تماماً ولم يُهيأ البرنامج محلياً
               if (!loadedFromCloud && !safeGetStorage(STORAGE_KEYS.INITIALIZED)) {
                 generate24MonthsDemoData(false);
                 safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
@@ -1153,6 +1177,7 @@
               startRealtimeSync();
             },
             () => {
+              // في حال تعذر الوصول للسحابة مؤقتاً، نستخدم المحلي دون كتابة بيانات تجريبية فوق السحابة
               if (!safeGetStorage(STORAGE_KEYS.INITIALIZED) && transactions.length === 0) {
                 parseStateFromLocal();
               }
@@ -1220,7 +1245,11 @@
         }
       }
 
+      // =========================================================================
+      // EVENT BINDING (CENTRALIZED & RELIABLE)
+      // =========================================================================
       function bindAllEvents() {
+        // Header Navigation & Utilities
         document.getElementById('brandHomeLink').addEventListener('click', () => navigateTo('home'));
         document.getElementById('headerHomeBtn').addEventListener('click', () => navigateTo('home'));
         document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
@@ -1232,11 +1261,13 @@
         document.getElementById('restoreFileInput').addEventListener('change', restoreData);
         document.getElementById('btnResetApp').addEventListener('click', promptResetApp);
 
+        // Home 4 Core Cards
         document.getElementById('cardNavImport').addEventListener('click', () => navigateTo('import'));
         document.getElementById('cardNavRecords').addEventListener('click', () => navigateTo('records'));
         document.getElementById('cardNavCategories').addEventListener('click', () => navigateTo('categories'));
         document.getElementById('cardNavReports').addEventListener('click', () => navigateTo('reports'));
 
+        // Import View
         document.getElementById('btnTemplateInImport').addEventListener('click', downloadEmptyTemplate);
         document.getElementById('btnLoadDemoData').addEventListener('click', () => generate24MonthsDemoData(true));
         const dropZone = document.getElementById('dropZone');
@@ -1266,7 +1297,7 @@
         document.getElementById('btnConfirmReplace').addEventListener('click', () => confirmImport('replace'));
         document.getElementById('btnCancelPreview').addEventListener('click', cancelImportPreview);
 
-        document.getElementById('btnExportRecordsPdf').addEventListener('click', exportRecordsToPDF);
+        // Records View
         document.getElementById('btnExportRecordsExcel').addEventListener('click', exportCurrentRecords);
         document.getElementById('btnClearAllRecords').addEventListener('click', promptClearAllRecords);
         document.getElementById('recordSearchInput').addEventListener('input', renderRecordsTable);
@@ -1274,35 +1305,23 @@
         document.getElementById('recordTypeFilter').addEventListener('change', renderRecordsTable);
         document.getElementById('recordMainCatFilter').addEventListener('change', renderRecordsTable);
 
-        document.querySelectorAll('.sort-col-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const col = btn.getAttribute('data-sort-col');
-            if (recordSortState.column === col) {
-              recordSortState.direction = recordSortState.direction === 'asc' ? 'desc' : 'asc';
-            } else {
-              recordSortState.column = col;
-              recordSortState.direction = col === 'amount' || col === 'date' || col === 'no' ? 'desc' : 'asc';
-            }
-            updateSortButtonsUI();
-            renderRecordsTable();
-          });
-        });
-
+        // Edit Modal
         document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
         document.getElementById('cancelEditModalBtn').addEventListener('click', closeEditModal);
         document.getElementById('editTxMainCat').addEventListener('change', populateEditSubCats);
         document.getElementById('editTransactionForm').addEventListener('submit', handleSaveEditedTransaction);
 
+        // Categories View
         document.getElementById('addMainCategoryForm').addEventListener('submit', handleAddMainCategory);
 
+        // Reports View
         document.getElementById('reportMonthSelector').addEventListener('change', renderAllReports);
         document.getElementById('btnExportPdf').addEventListener('click', exportReportToPDF);
-
-        window.addEventListener('afterprint', () => {
-          document.body.classList.remove('print-records-mode');
-        });
       }
 
+      // =========================================================================
+      // NAVIGATION
+      // =========================================================================
       function navigateTo(viewName) {
         currentView = viewName;
         const views = ['home', 'import', 'records', 'categories', 'reports'];
@@ -1324,7 +1343,6 @@
 
         if (viewName === 'records') {
           populateRecordFilters();
-          updateSortButtonsUI();
           renderRecordsTable();
         } else if (viewName === 'categories') {
           renderCategoriesView();
@@ -1336,6 +1354,9 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
+      // =========================================================================
+      // TOAST & CONFIRMATION UI
+      // =========================================================================
       function showToast(message, type = 'success') {
         const container = document.getElementById('toastContainer');
         const toast = document.createElement('div');
@@ -1387,22 +1408,27 @@
 
       function promptResetApp() {
         showConfirm(
-          'مسح البرنامج وتصفير السجلات',
-          'سيتم مسح جميع السجلات والبيانات المالية والبدء من الصفر مع الإبقاء على البنود الرئيسية والفرعية المسجلة. هل تريد المتابعة؟',
+          'مسح البرنامج وتصفير البيانات',
+          'سيتم مسح جميع السجلات والبيانات المخزنة في البرنامج والبدء من الصفر (يمكنك استعادتها لاحقاً من النسخة الاحتياطية أو تحميل البيانات التجريبية). هل تريد المتابعة؟',
           () => {
             transactions = [];
+            categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+            saveCategories();
             saveTransactions();
             navigateTo('home');
-            showToast('تم مسح السجلات والبيانات مع الاحتفاظ بالبنود بنجاح!', 'info');
+            showToast('تم مسح البرنامج وتصفير البيانات بنجاح!', 'info');
           }
         );
       }
 
+      // =========================================================================
+      // EXCEL / CSV TEMPLATE & IMPORT (WITH NATIVE FALLBACK)
+      // =========================================================================
       function downloadEmptyTemplate() {
         const rows = [
           ['No.', 'Date', 'Main Category', 'sub-category', 'Amount', 'Note'],
           [1, '2026-12-01', 'بلايستيشن', 'أجهزة 5-7', 350, 'إيراد جلسات بلايستيشن'],
-          [2, '2026-12-01', '', 'ستينج وفيوري', 140, 'مبيعات مشروبات طاقة (يُستنتج البند الرئيسي تلقائياً)'],
+          [2, '2026-12-01', 'كافيه ومشروبات', 'ستينج وفيوري', 140, 'مبيعات مشروبات طاقة'],
           [3, '2026-12-01', 'تشغيل وصيانة', 'كهرباء وإنترنت', 500, 'سداد فاتورة الكهرباء']
         ];
 
@@ -1415,11 +1441,12 @@
             window.XLSX.writeFile(wb, 'Glitch_Reports_Template.xlsx');
             showToast('تم تحميل شيت الإكسيل الفارغ بنجاح!', 'success');
             return;
-          } catch (e) {}
+          } catch (e) {
+            // Fall back to CSV below
+          }
         }
 
-        const csvContent = '﻿' + rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('
-');
+        const csvContent = '\uFEFF' + rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1454,52 +1481,11 @@
         return s;
       }
 
-      function findMainCategoryBySub(subCat) {
-        const sClean = String(subCat || '').trim().toLowerCase();
-        if (!sClean) return null;
-
-        for (const cat of categories) {
-          if (Array.isArray(cat.subs)) {
-            const exact = cat.subs.find(sub => String(sub).trim().toLowerCase() === sClean);
-            if (exact) return cat;
-          }
-        }
-
-        for (const cat of categories) {
-          if (Array.isArray(cat.subs)) {
-            const partial = cat.subs.find(sub => {
-              const subLow = String(sub).trim().toLowerCase();
-              return subLow.length > 1 && (sClean.includes(subLow) || subLow.includes(sClean));
-            });
-            if (partial) return cat;
-          }
-        }
-
-        const expSubWords = ['مصروف', 'خارج', 'إيجار', 'ايجار', 'كهرباء', 'نت', 'إنترنت', 'صيانة', 'رواتب', 'مرتب', 'مشتريات', 'خامات', 'تشغيل', 'ثلج', 'أكواب', 'نظافة'];
-        if (expSubWords.some(w => sClean.includes(w))) {
-          const matchedExp = categories.find(c => c.type === 'expense');
-          return {
-            name: matchedExp ? matchedExp.name : 'مصروفات عامة',
-            type: 'expense'
-          };
-        }
-
-        return null;
-      }
-
       function inferType(mainCat, subCat, rawAmt) {
         const mLow = String(mainCat || '').trim().toLowerCase();
         const sLow = String(subCat || '').trim().toLowerCase();
-
-        if (mLow) {
-          const foundMain = categories.find(c => c.name.trim().toLowerCase() === mLow);
-          if (foundMain) return foundMain.type;
-        }
-
-        const matchedBySub = findMainCategoryBySub(subCat);
-        if (matchedBySub && matchedBySub.type) {
-          return matchedBySub.type;
-        }
+        const found = categories.find(c => c.name.trim().toLowerCase() === mLow);
+        if (found) return found.type;
 
         const expWords = ['مصروف', 'خارج', 'إيجار', 'ايجار', 'كهرباء', 'نت', 'إنترنت', 'صيانة', 'رواتب', 'مرتب', 'مشتريات', 'خامات', 'تشغيل', 'expense'];
         if (expWords.some(w => mLow.includes(w) || sLow.includes(w))) return 'expense';
@@ -1507,37 +1493,8 @@
         return 'income';
       }
 
-      function resolveMainCategoryAndType(rawMainCat, rawSubCat, rawAmt) {
-        const mainTrimmed = String(rawMainCat || '').trim();
-        const subTrimmed = String(rawSubCat || '').trim();
-
-        if (mainTrimmed) {
-          return {
-            mainCategory: mainTrimmed,
-            type: inferType(mainTrimmed, subTrimmed, rawAmt)
-          };
-        }
-
-        const subMatch = findMainCategoryBySub(subTrimmed);
-        if (subMatch) {
-          return {
-            mainCategory: subMatch.name,
-            type: subMatch.type || inferType('', subTrimmed, rawAmt)
-          };
-        }
-
-        const inferredType = inferType('', subTrimmed, rawAmt);
-        const fallbackCat = categories.find(c => c.type === inferredType);
-        return {
-          mainCategory: fallbackCat ? fallbackCat.name : (subTrimmed || (inferredType === 'expense' ? 'مصروفات عامة' : 'إيرادات عامة')),
-          type: inferredType
-        };
-      }
-
       function parseCSVText(text) {
-        const lines = text.replace(/^﻿/, '').split(/
-?
-/).filter(l => l.trim() !== '');
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
         if (lines.length < 2) return [];
         const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
         const result = [];
@@ -1588,21 +1545,20 @@
 
               const noVal = getCol(['No.', 'No', 'رقم', 'م']) || (transactions.length + idx + 1);
               const dateVal = normalizeDateStr(getCol(['Date', 'التاريخ']));
-              const rawMainCatVal = String(getCol(['Main Category', 'MainCategory', 'البند الرئيسي']) || '').trim();
+              const mainCatVal = String(getCol(['Main Category', 'MainCategory', 'البند الرئيسي']) || 'غير مصنف').trim();
               const subCatVal = String(getCol(['sub-category', 'Sub Category', 'SubCategory', 'البند الفرعي']) || 'عام').trim();
               const rawAmt = parseFloat(String(getCol(['Amount', 'القيمة', 'المبلغ'])).replace(/[^0-9.-]/g, '')) || 0;
               const noteVal = String(getCol(['Note', 'Notes', 'ملاحظة', 'ملاحظات']) || '').trim();
-
-              const resolved = resolveMainCategoryAndType(rawMainCatVal, subCatVal, rawAmt);
+              const txType = inferType(mainCatVal, subCatVal, rawAmt);
 
               return {
                 id: 'tx_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
                 no: noVal,
                 date: dateVal,
-                mainCategory: resolved.mainCategory,
-                subCategory: subCatVal || 'عام',
+                mainCategory: mainCatVal,
+                subCategory: subCatVal,
                 amount: Math.abs(rawAmt),
-                type: resolved.type,
+                type: txType,
                 note: noteVal
               };
             }).filter(r => r.amount > 0);
@@ -1660,7 +1616,6 @@
       }
 
       function syncCategoriesFromRows(rows) {
-        let catChanged = false;
         rows.forEach(tx => {
           let mainObj = categories.find(c => c.name.trim() === tx.mainCategory.trim());
           if (!mainObj) {
@@ -1671,16 +1626,12 @@
               subs: []
             };
             categories.push(mainObj);
-            catChanged = true;
           }
           if (tx.subCategory && !mainObj.subs.includes(tx.subCategory.trim())) {
             mainObj.subs.push(tx.subCategory.trim());
-            catChanged = true;
           }
         });
-        if (catChanged) {
-          saveCategories();
-        }
+        saveCategories();
       }
 
       function confirmImport(mode) {
@@ -1704,6 +1655,9 @@
         document.getElementById('importPreviewBody').innerHTML = '';
       }
 
+      // =========================================================================
+      // 24-MONTH REALISTIC DEMO DATASET (JAN 2025 - DEC 2026)
+      // =========================================================================
       function generate24MonthsDemoData(showFeedback = true) {
         let counter = 1;
         const demo = [];
@@ -1762,10 +1716,8 @@
           }
         });
 
-        if (!Array.isArray(categories) || categories.length === 0) {
-          categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
-          saveCategories();
-        }
+        categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        saveCategories();
         transactions = demo;
         saveTransactions();
 
@@ -1775,85 +1727,9 @@
         }
       }
 
-      function updateSortButtonsUI() {
-        document.querySelectorAll('.sort-col-btn').forEach(btn => {
-          const col = btn.getAttribute('data-sort-col');
-          const icon = btn.querySelector('i');
-          const dirLabel = btn.querySelector('.sort-dir-label');
-          const isActive = recordSortState.column === col;
-
-          if (isActive) {
-            btn.className = 'sort-col-btn px-2 py-1 rounded-lg bg-cyan-600 text-white shadow-sm transition text-[11px] inline-flex items-center gap-1';
-            if (icon) {
-              icon.className = recordSortState.direction === 'asc'
-                ? 'fa-solid fa-arrow-up-short-wide'
-                : 'fa-solid fa-arrow-down-wide-short';
-            }
-            if (dirLabel) {
-              dirLabel.textContent = recordSortState.direction === 'asc' ? 'تصاعدي' : 'تنازلي';
-              dirLabel.classList.remove('hidden');
-            }
-          } else {
-            btn.className = 'sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5';
-            if (icon) {
-              icon.className = 'fa-solid fa-sort';
-            }
-            if (dirLabel) {
-              dirLabel.classList.add('hidden');
-            }
-          }
-        });
-      }
-
-      function compareTransactionsByColumn(a, b, col, dir) {
-        const factor = dir === 'asc' ? 1 : -1;
-
-        if (col === 'amount') {
-          return ((Number(a.amount) || 0) - (Number(b.amount) || 0)) * factor;
-        }
-
-        if (col === 'no') {
-          const numA = parseFloat(String(a.no ?? '').replace(/[^0-9.-]/g, ''));
-          const numB = parseFloat(String(b.no ?? '').replace(/[^0-9.-]/g, ''));
-          if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
-            return (numA - numB) * factor;
-          }
-          return String(a.no ?? '').localeCompare(String(b.no ?? ''), 'ar', { numeric: true }) * factor;
-        }
-
-        if (col === 'date') {
-          const cmp = String(a.date || '').localeCompare(String(b.date || ''));
-          if (cmp !== 0) return cmp * factor;
-          return String(a.id || '').localeCompare(String(b.id || '')) * factor;
-        }
-
-        const valA = String(a[col] || '').trim();
-        const valB = String(b[col] || '').trim();
-        const cmp = valA.localeCompare(valB, 'ar', { numeric: true, sensitivity: 'base' });
-        if (cmp !== 0) return cmp * factor;
-        return String(a.date || '').localeCompare(String(b.date || ''));
-      }
-
-      function getFilteredAndSortedRecords() {
-        const search = document.getElementById('recordSearchInput').value.trim().toLowerCase();
-        const monthFilter = document.getElementById('recordMonthFilter').value;
-        const typeFilter = document.getElementById('recordTypeFilter').value;
-        const mainCatFilter = document.getElementById('recordMainCatFilter').value;
-
-        return transactions
-          .filter(tx => {
-            if (monthFilter !== 'all' && !tx.date.startsWith(monthFilter)) return false;
-            if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
-            if (mainCatFilter !== 'all' && tx.mainCategory !== mainCatFilter) return false;
-            if (search) {
-              const hay = `${tx.no} ${tx.date} ${tx.mainCategory} ${tx.subCategory} ${tx.note}`.toLowerCase();
-              if (!hay.includes(search)) return false;
-            }
-            return true;
-          })
-          .sort((a, b) => compareTransactionsByColumn(a, b, recordSortState.column, recordSortState.direction));
-      }
-
+      // =========================================================================
+      // DATA RECORDS LOG (VIEW 2)
+      // =========================================================================
       function populateRecordFilters() {
         const monthSelect = document.getElementById('recordMonthFilter');
         const mainCatSelect = document.getElementById('recordMainCatFilter');
@@ -1877,7 +1753,21 @@
       }
 
       function renderRecordsTable() {
-        const filtered = getFilteredAndSortedRecords();
+        const search = document.getElementById('recordSearchInput').value.trim().toLowerCase();
+        const monthFilter = document.getElementById('recordMonthFilter').value;
+        const typeFilter = document.getElementById('recordTypeFilter').value;
+        const mainCatFilter = document.getElementById('recordMainCatFilter').value;
+
+        const filtered = transactions.filter(tx => {
+          if (monthFilter !== 'all' && !tx.date.startsWith(monthFilter)) return false;
+          if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+          if (mainCatFilter !== 'all' && tx.mainCategory !== mainCatFilter) return false;
+          if (search) {
+            const hay = `${tx.no} ${tx.date} ${tx.mainCategory} ${tx.subCategory} ${tx.note}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        }).sort((a, b) => b.date.localeCompare(a.date));
 
         let incSum = 0;
         let expSum = 0;
@@ -1918,7 +1808,7 @@
               ${tx.type === 'income' ? '+' : '-'} ${formatCurrency(tx.amount)}
             </td>
             <td class="p-3.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">${tx.note || '-'}</td>
-            <td class="no-print p-3.5 text-center whitespace-nowrap">
+            <td class="p-3.5 text-center whitespace-nowrap">
               <button type="button" data-edit-id="${tx.id}" title="تعديل" class="btn-edit-tx w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-500 hover:bg-cyan-500 hover:text-white transition inline-flex items-center justify-center ml-1">
                 <i class="fa-solid fa-pen text-xs"></i>
               </button>
@@ -1935,22 +1825,6 @@
         tbody.querySelectorAll('.btn-del-tx').forEach(btn => {
           btn.addEventListener('click', () => deleteTransaction(btn.getAttribute('data-del-id')));
         });
-      }
-
-      function exportRecordsToPDF() {
-        const filtered = getFilteredAndSortedRecords();
-        if (filtered.length === 0) {
-          showToast('لا توجد سجلات معروضة لتصديرها إلى PDF', 'error');
-          return;
-        }
-        document.body.classList.add('print-records-mode');
-        showToast('جاري فتح نافذة حفظ سجل البيانات بصيغة PDF...', 'info');
-        setTimeout(() => {
-          window.print();
-          setTimeout(() => {
-            document.body.classList.remove('print-records-mode');
-          }, 500);
-        }, 250);
       }
 
       function openEditModal(txId) {
@@ -2027,7 +1901,7 @@
 
       function promptClearAllRecords() {
         if (transactions.length === 0) return;
-        showConfirm('مسح كافة السجلات', 'سيتم حذف جميع الحركات المالية المسجلة مع الإبقاء على البنود الرئيسية والفرعية. هل تريد المتابعة؟', () => {
+        showConfirm('مسح كافة السجلات', 'سيتم حذف جميع الحركات المالية المسجلة. هل تريد المتابعة؟', () => {
           transactions = [];
           saveTransactions();
           populateRecordFilters();
@@ -2037,14 +1911,13 @@
       }
 
       function exportCurrentRecords() {
-        const rowsToExport = getFilteredAndSortedRecords();
-        if (rowsToExport.length === 0) {
+        if (transactions.length === 0) {
           showToast('لا توجد بيانات لتصديرها', 'error');
           return;
         }
         const rows = [
           ['No.', 'Date', 'Main Category', 'sub-category', 'Amount', 'Note'],
-          ...rowsToExport.map(t => [t.no, t.date, t.mainCategory, t.subCategory, t.amount, t.note])
+          ...transactions.map(t => [t.no, t.date, t.mainCategory, t.subCategory, t.amount, t.note])
         ];
 
         if (typeof window.XLSX !== 'undefined') {
@@ -2055,11 +1928,12 @@
             window.XLSX.writeFile(wb, `Glitch_Records_${new Date().toISOString().slice(0, 10)}.xlsx`);
             showToast('تم تصدير السجل إلى ملف إكسيل بنجاح!', 'success');
             return;
-          } catch (e) {}
+          } catch (e) {
+            // Fall back to CSV
+          }
         }
 
-        const csvContent = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('
-');
+        const csvContent = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2070,6 +1944,9 @@
         showToast('تم تصدير السجل بنجاح!', 'success');
       }
 
+      // =========================================================================
+      // CATEGORIES MANAGEMENT (VIEW 3)
+      // =========================================================================
       function handleAddMainCategory(e) {
         e.preventDefault();
         const nameInput = document.getElementById('newMainCatName');
@@ -2195,6 +2072,9 @@
         });
       }
 
+      // =========================================================================
+      // COMPREHENSIVE 6-PART REPORTS ENGINE (VIEW 4)
+      // =========================================================================
       function populateReportMonthSelector() {
         const selector = document.getElementById('reportMonthSelector');
         const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
@@ -2606,14 +2486,19 @@
         }
       }
 
+      // =========================================================================
+      // PDF EXPORT VIA NATIVE A4 PRINT ENGINE
+      // =========================================================================
       function exportReportToPDF() {
-        document.body.classList.remove('print-records-mode');
         showToast('جاري فتح نافذة حفظ التقرير بصيغة PDF بنفس الشكل...', 'info');
         setTimeout(() => {
           window.print();
         }, 250);
       }
 
+      // =========================================================================
+      // BACKUP & RESTORE (JSON)
+      // =========================================================================
       function backupData() {
         const payload = {
           app: 'Glitch Reports',
@@ -2659,6 +2544,9 @@
         event.target.value = '';
       }
 
+      // =========================================================================
+      // FORMATTING HELPERS
+      // =========================================================================
       function formatCurrency(val) {
         const num = Number(val) || 0;
         return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' ج.م';
@@ -2671,6 +2559,7 @@
         return `${monthName} ${y}`;
       }
 
+      // Boot application when DOM is ready
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initApp);
       } else {
