@@ -1,1 +1,2536 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تقارير جليتش | Glitch Reports</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#000000">
+  <!-- Google Fonts: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    window.tailwind = window.tailwind || {};
+    window.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+          },
+          colors: {
+            glitch: {
+              purple: '#8B5CF6',
+              cyan: '#06B6D4',
+              emerald: '#10B981',
+              amber: '#F59E0B',
+              rose: '#F43F5E',
+              darkBg: '#090D16',
+              darkCard: '#111827',
+              darkBorder: '#1F2937',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- SheetJS (xlsx) - Loaded safely with native CSV fallback -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Cairo', sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.45);
+      border-radius: 999px;
+    }
+    .glitch-gradient {
+      background: linear-gradient(135deg, #8B5CF6 0%, #06B6D4 50%, #10B981 100%);
+    }
+    .card-hover {
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+    }
+
+    /* Native Browser Print / PDF Export Styling (Exact Screen Fidelity) */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+      body {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #view-reports {
+        display: block !important;
+      }
+      .pdf-section {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 14px !important;
+        box-shadow: none !important;
+      }
+      .dark .bg-glitch-darkCard,
+      .bg-white {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      .dark .text-slate-300,
+      .dark .text-slate-400 {
+        color: #475569 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-glitch-darkBg dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="no-print fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 id="confirmTitle" class="text-lg font-extrabold">تأكيد الإجراء</h3>
+      </div>
+      <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300 mb-6 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-3">
+        <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">إلغاء</button>
+        <button type="button" id="confirmOkBtn" class="px-5 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-lg transition">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div id="editModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-lg font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-purple-500"></i>
+          <span>تعديل حركة مالية</span>
+        </h3>
+        <button type="button" id="closeEditModalBtn" class="w-8 h-8 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="editTransactionForm" class="space-y-4">
+        <input type="hidden" id="editTxId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400">رقم الحركة (No.)</label>
+            <input type="text" id="editTxNo" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400">التاريخ (Date)</label>
+            <input type="date" id="editTxDate" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400">البند الرئيسي (Main Category)</label>
+            <select id="editTxMainCat" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400">البند الفرعي (sub-category)</label>
+            <input type="text" id="editTxSubCat" list="editSubCatList" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+            <datalist id="editSubCatList"></datalist>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400">القيمة (Amount)</label>
+            <input type="number" step="0.01" id="editTxAmount" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400">النوع (داخل / خارج)</label>
+            <select id="editTxType" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+              <option value="income">داخل (إيراد)</option>
+              <option value="expense">خارج (مصروف)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400">ملاحظة (Note)</label>
+          <input type="text" id="editTxNote" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" id="cancelEditModalBtn" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-slate-800">إلغاء</button>
+          <button type="submit" class="px-6 py-2 rounded-xl text-sm font-bold bg-gradient-to-r from-purple-600 to-cyan-500 text-white shadow-lg">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="no-print sticky top-0 z-40 backdrop-blur-xl bg-white/90 dark:bg-glitch-darkBg/90 border-b border-slate-200 dark:border-glitch-darkBorder">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Logo -->
+      <div id="brandHomeLink" class="flex items-center gap-3 cursor-pointer group">
+        <div class="w-11 h-11 rounded-2xl glitch-gradient flex items-center justify-center text-white text-xl shadow-lg shadow-purple-500/30 group-hover:scale-105 transition">
+          <i class="fa-solid fa-gamepad"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-black bg-gradient-to-r from-purple-500 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">تقارير جليتش</h1>
+            <span class="hidden sm:inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-500 border border-purple-500/30">GLITCH PRO</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">ذكاء الأعمال وتحليل حسابات البلايستيشن والكافيه</p>
+        </div>
+      </div>
+
+      <!-- Global Utility Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Connection Status Badge (Online / Offline) -->
+        <div id="connStatusBadge" title="حالة الاتصال والمزامنة السحابية" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+          <span id="connStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="connStatusText">متصل • أونلاين</span>
+        </div>
+
+        <!-- Home Button (Shown on sub-pages) -->
+        <button type="button" id="headerHomeBtn" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-purple-600 text-white shadow-md hover:bg-purple-700 transition">
+          <i class="fa-solid fa-house"></i>
+          <span>الرئيسية</span>
+        </button>
+
+        <!-- Download Empty Excel Template -->
+        <button type="button" id="btnDownloadTemplate" title="تحميل شيت إكسيل فارغ بالأعمدة المطلوبة" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-white transition">
+          <i class="fa-solid fa-file-excel"></i>
+          <span class="hidden md:inline">شيت إكسيل فارغ</span>
+        </button>
+
+        <!-- Backup JSON -->
+        <button type="button" id="btnBackupData" title="نسخ احتياطي للبيانات" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500 hover:text-white transition">
+          <i class="fa-solid fa-download"></i>
+          <span class="hidden sm:inline">نسخ احتياطي</span>
+        </button>
+
+        <!-- Restore JSON -->
+        <button type="button" id="btnRestoreTrigger" title="استعادة البيانات من نسخة احتياطية" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500 hover:text-white transition">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span class="hidden sm:inline">استعادة البيانات</span>
+        </button>
+        <input type="file" id="restoreFileInput" accept=".json" class="hidden" />
+
+        <!-- Reset App -->
+        <button type="button" id="btnResetApp" title="مسح البرنامج وتصفير كافة البيانات" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-600 hover:text-white transition">
+          <i class="fa-solid fa-power-off"></i>
+          <span class="hidden sm:inline">مسح البرنامج</span>
+        </button>
+
+        <!-- Dark / Light Mode Toggle -->
+        <button type="button" id="themeToggleBtn" title="تبديل الوضع النهاري والليلي" class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-200/80 dark:bg-slate-800 text-amber-500 dark:text-cyan-400 hover:scale-105 transition">
+          <i id="themeIcon" class="fa-solid fa-sun text-base"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ========================================================= -->
+    <!-- VIEW 0: MAIN HOME DASHBOARD (4 CORE ICONS)                -->
+    <!-- ========================================================= -->
+    <section id="view-home" class="space-y-8">
+      <!-- Hero Welcome Banner -->
+      <div class="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-gradient-to-l from-purple-900 via-slate-900 to-cyan-950 text-white shadow-2xl border border-purple-500/30">
+        <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div class="space-y-2 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-bold text-cyan-300 border border-white/10">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+              <span>منصة التحليل المالي الذكي — جليتش</span>
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-black leading-tight">أهلاً بك يا صديقي في <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-purple-300 to-emerald-300">تقارير جليتش</span></h2>
+            <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+              ارفع ملفات الإكسيل اليومية لحسابات البلايستيشن والكافيه واحصل فوراً على تقارير مقارنة شاملة، تحليل أعلى الإيرادات والمصروفات، ومسار الربحية بضغطة زر.
+            </p>
+          </div>
+          <!-- Live Counter Pill -->
+          <div class="flex items-center gap-5 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 w-full md:w-auto justify-around">
+            <div class="text-center">
+              <div class="text-xs text-slate-300 font-semibold">إجمالي السجلات</div>
+              <div id="homeTotalCount" class="text-2xl font-black text-cyan-300 mt-0.5">0</div>
+            </div>
+            <div class="h-10 w-px bg-white/15"></div>
+            <div class="text-center">
+              <div class="text-xs text-slate-300 font-semibold">البنود المسجلة</div>
+              <div id="homeCatCount" class="text-2xl font-black text-emerald-300 mt-0.5">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- THE 4 CORE NAVIGATION CARDS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+        <!-- Icon 1: تسجيل البيانات -->
+        <div id="cardNavImport" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-slate-200/80 dark:border-glitch-darkBorder hover:border-emerald-500 shadow-xl">
+          <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-emerald-400 to-teal-500"></div>
+          <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-emerald-500 group-hover:text-white transition-all duration-200">
+            <i class="fa-solid fa-file-import"></i>
+          </div>
+          <span class="text-[11px] font-extrabold text-emerald-500 uppercase tracking-wider">01 • استيراد إكسيل</span>
+          <h3 class="text-xl font-black mt-1 mb-2 group-hover:text-emerald-500 transition">تسجيل البيانات</h3>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            رفع ملفات الإكسيل وتسجيل حركات الداخل والخارج بالتاريخ والبند والملاحظة والقيمة تلقائياً.
+          </p>
+          <div class="mt-5 flex items-center gap-2 text-xs font-extrabold text-emerald-500">
+            <span>ابدأ الاستيراد الآن</span>
+            <i class="fa-solid fa-arrow-left"></i>
+          </div>
+        </div>
+
+        <!-- Icon 2: سجل البيانات -->
+        <div id="cardNavRecords" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-slate-200/80 dark:border-glitch-darkBorder hover:border-cyan-500 shadow-xl">
+          <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-cyan-400 to-blue-500"></div>
+          <div class="w-16 h-16 rounded-2xl bg-cyan-500/15 text-cyan-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-cyan-500 group-hover:text-white transition-all duration-200">
+            <i class="fa-solid fa-table-list"></i>
+          </div>
+          <span class="text-[11px] font-extrabold text-cyan-500 uppercase tracking-wider">02 • الأرشيف الكامل</span>
+          <h3 class="text-xl font-black mt-1 mb-2 group-hover:text-cyan-500 transition">سجل البيانات</h3>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            استعراض وبحث وفلترة كافة العمليات المسجلة مع إمكانية التعديل السريع أو الحذف.
+          </p>
+          <div class="mt-5 flex items-center gap-2 text-xs font-extrabold text-cyan-500">
+            <span>تصفح السجلات</span>
+            <i class="fa-solid fa-arrow-left"></i>
+          </div>
+        </div>
+
+        <!-- Icon 3: تسجيل البنود الرئيسية والفرعية -->
+        <div id="cardNavCategories" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-slate-200/80 dark:border-glitch-darkBorder hover:border-amber-500 shadow-xl">
+          <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-amber-400 to-orange-500"></div>
+          <div class="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white transition-all duration-200">
+            <i class="fa-solid fa-layer-group"></i>
+          </div>
+          <span class="text-[11px] font-extrabold text-amber-500 uppercase tracking-wider">03 • هيكلة الحسابات</span>
+          <h3 class="text-xl font-black mt-1 mb-2 group-hover:text-amber-500 transition">البنود الرئيسية والفرعية</h3>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            إعداد وتصنيف بنود الإيرادات (الداخل) والمصروفات (الخارج) الرئيسية والفرعية بدقة.
+          </p>
+          <div class="mt-5 flex items-center gap-2 text-xs font-extrabold text-amber-500">
+            <span>إدارة البنود</span>
+            <i class="fa-solid fa-arrow-left"></i>
+          </div>
+        </div>
+
+        <!-- Icon 4: التقارير -->
+        <div id="cardNavReports" class="card-hover cursor-pointer group relative overflow-hidden rounded-3xl p-6 bg-white dark:bg-glitch-darkCard border-2 border-purple-500/40 hover:border-purple-500 shadow-xl shadow-purple-500/10">
+          <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-purple-500 via-pink-500 to-rose-500"></div>
+          <div class="w-16 h-16 rounded-2xl bg-purple-500/15 text-purple-500 flex items-center justify-center text-3xl mb-5 group-hover:scale-110 group-hover:bg-purple-600 group-hover:text-white transition-all duration-200">
+            <i class="fa-solid fa-chart-pie"></i>
+          </div>
+          <span class="text-[11px] font-extrabold text-purple-500 uppercase tracking-wider">04 • التحليل الشامل + PDF</span>
+          <h3 class="text-xl font-black mt-1 mb-2 group-hover:text-purple-500 transition">التقارير</h3>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            مقارنات شهرية وسنوية، أعلى الإيرادات والمصروفات، مسار الربحية، وتصدير PDF مطابق للشاشة.
+          </p>
+          <div class="mt-5 flex items-center gap-2 text-xs font-extrabold text-purple-500">
+            <span>عرض التقارير الآن</span>
+            <i class="fa-solid fa-arrow-left"></i>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: DATA IMPORT VIA EXCEL / CSV                       -->
+    <!-- ========================================================= -->
+    <section id="view-import" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black flex items-center gap-2">
+            <i class="fa-solid fa-file-import text-emerald-500"></i>
+            <span>تسجيل البيانات عن طريق الإكسيل</span>
+          </h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">ارفع ملف الإكسيل بالأعمدة القياسية: <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-mono">No. | Date | Main Category | sub-category | Amount | Note</code></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btnTemplateInImport" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg flex items-center gap-2 transition">
+            <i class="fa-solid fa-file-excel"></i>
+            <span>تحميل شيت إكسيل فارغ</span>
+          </button>
+          <button type="button" id="btnLoadDemoData" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-lg flex items-center gap-2 transition">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>تحميل بيانات سنتين تجريبية (2025 - 2026)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Drag & Drop Upload Box -->
+      <div id="dropZone" class="cursor-pointer rounded-3xl border-2 border-dashed border-emerald-500/50 hover:border-emerald-500 bg-white dark:bg-glitch-darkCard p-8 sm:p-12 text-center transition-all hover:bg-emerald-500/5">
+        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-4xl mb-4">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+        </div>
+        <h3 class="text-lg sm:text-xl font-extrabold mb-1">اسحب ملف الإكسيل هنا أو اضغط لاختيار الملف</h3>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4">يدعم صيغ .xlsx و .xls و .csv — يتم التعرف تلقائياً على الداخل والخارج بناءً على البنود الرئيسية</p>
+        <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-extrabold shadow-lg">
+          <i class="fa-solid fa-folder-open"></i>
+          <span>اختيار ملف من الجهاز</span>
+        </span>
+      </div>
+
+      <!-- Preview Imported Data Before Saving -->
+      <div id="importPreviewCard" class="hidden rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-6 shadow-xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h3 class="text-lg font-extrabold text-emerald-500 flex items-center gap-2">
+              <i class="fa-solid fa-circle-check"></i>
+              <span>معاينة البيانات المستخرجة (<span id="previewRowCount">0</span> حركة)</span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">راجع تصنيف الداخل والخارج قبل الحفظ النهائي في البرنامج</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnConfirmAppend" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i>
+              <span>إضافة إلى السجل الحالي</span>
+            </button>
+            <button type="button" id="btnConfirmReplace" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white shadow-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-arrows-rotate"></i>
+              <span>استبدال السجل بالكامل</span>
+            </button>
+            <button type="button" id="btnCancelPreview" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 transition">إلغاء</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-96 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-right text-xs sm:text-sm">
+            <thead class="bg-slate-100 dark:bg-slate-900 font-extrabold sticky top-0">
+              <tr>
+                <th class="p-3">No.</th>
+                <th class="p-3">Date</th>
+                <th class="p-3">Main Category</th>
+                <th class="p-3">sub-category</th>
+                <th class="p-3">Amount</th>
+                <th class="p-3">النوع</th>
+                <th class="p-3">Note</th>
+              </tr>
+            </thead>
+            <tbody id="importPreviewBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: DATA RECORDS LOG                                  -->
+    <!-- ========================================================= -->
+    <section id="view-records" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black flex items-center gap-2">
+            <i class="fa-solid fa-table-list text-cyan-500"></i>
+            <span>سجل البيانات الكامل</span>
+          </h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">الأعمدة بالترتيب: No. | Date | Main Category | sub-category | Amount | Note</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btnExportRecordsExcel" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-md transition">
+            <i class="fa-solid fa-file-export"></i>
+            <span>تصدير السجل إكسيل</span>
+          </button>
+          <button type="button" id="btnClearAllRecords" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-600/15 text-rose-500 hover:bg-rose-600 hover:text-white flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>مسح الكل</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="rounded-2xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-4 shadow-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="lg:col-span-2 relative">
+          <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3 text-slate-400 text-sm"></i>
+          <input type="text" id="recordSearchInput" placeholder="بحث برقم الحركة، البند، أو الملاحظة..." class="w-full pr-10 pl-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div>
+          <select id="recordMonthFilter" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+            <option value="all">كل الشهور والسنوات</option>
+          </select>
+        </div>
+        <div>
+          <select id="recordTypeFilter" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+            <option value="all">الكل (داخل + خارج)</option>
+            <option value="income">داخل فقط (إيرادات)</option>
+            <option value="expense">خارج فقط (مصروفات)</option>
+          </select>
+        </div>
+        <div>
+          <select id="recordMainCatFilter" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+            <option value="all">كل البنود الرئيسية</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Summary Strip for Filtered Records -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-2xl p-4 bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+          <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">إجمالي الداخل المعروض</span>
+          <span id="filteredIncomeSum" class="text-lg font-black text-emerald-500">0 ج.م</span>
+        </div>
+        <div class="rounded-2xl p-4 bg-rose-500/10 border border-rose-500/30 flex items-center justify-between">
+          <span class="text-xs font-extrabold text-rose-600 dark:text-rose-400">إجمالي الخارج المعروض</span>
+          <span id="filteredExpenseSum" class="text-lg font-black text-rose-500">0 ج.م</span>
+        </div>
+        <div class="rounded-2xl p-4 bg-purple-500/10 border border-purple-500/30 flex items-center justify-between">
+          <span class="text-xs font-extrabold text-purple-600 dark:text-purple-400">الصافي المعروض</span>
+          <span id="filteredNetSum" class="text-lg font-black text-purple-500">0 ج.م</span>
+        </div>
+      </div>
+
+      <!-- Records Table -->
+      <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder shadow-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs sm:text-sm">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 font-extrabold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="p-3.5">No.</th>
+                <th class="p-3.5">Date</th>
+                <th class="p-3.5">Main Category</th>
+                <th class="p-3.5">sub-category</th>
+                <th class="p-3.5">Amount</th>
+                <th class="p-3.5">Note</th>
+                <th class="p-3.5 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: MAIN & SUB-CATEGORIES MANAGEMENT                  -->
+    <!-- ========================================================= -->
+    <section id="view-categories" class="hidden space-y-6">
+      <div>
+        <h2 class="text-2xl font-black flex items-center gap-2">
+          <i class="fa-solid fa-layer-group text-amber-500"></i>
+          <span>تسجيل البنود الرئيسية والفرعية</span>
+        </h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">حدد كل بند رئيسي وهل هو (داخل / إيراد) أو (خارج / مصروف) وأضف البنود الفرعية التابعة له</p>
+      </div>
+
+      <!-- Add New Main Category Form -->
+      <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-6 shadow-xl">
+        <h3 class="text-base font-extrabold mb-4 flex items-center gap-2 text-amber-500">
+          <i class="fa-solid fa-folder-plus"></i>
+          <span>إضافة بند رئيسي جديد</span>
+        </h3>
+        <form id="addMainCategoryForm" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold mb-1.5 text-slate-500 dark:text-slate-400">اسم البند الرئيسي (مثل: بلايستيشن، كافيه ومشروبات، تشغيل وصيانة)</label>
+            <input type="text" id="newMainCatName" required placeholder="اكتب اسم البند الرئيسي..." class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1.5 text-slate-500 dark:text-slate-400">تصنيف البند</label>
+            <select id="newMainCatType" class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+              <option value="income">داخل (إيرادات)</option>
+              <option value="expense">خارج (مصروفات)</option>
+            </select>
+          </div>
+          <div>
+            <button type="submit" class="w-full py-2.5 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-extrabold text-sm shadow-lg transition">
+              <i class="fa-solid fa-plus ml-1"></i> إضافة البند
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Categories Grid -->
+      <div id="categoriesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: COMPREHENSIVE 6-PART REPORTS + PDF EXPORT         -->
+    <!-- ========================================================= -->
+    <section id="view-reports" class="hidden space-y-6">
+      <!-- Report Controls Header (Hidden during print/PDF) -->
+      <div class="no-print rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-xl flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-purple-500/15 text-purple-500 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-calendar-check"></i>
+          </div>
+          <div>
+            <label for="reportMonthSelector" class="block text-xs font-bold text-slate-500 dark:text-slate-400">اختر شهر التقرير للتحليل والمقارنة:</label>
+            <select id="reportMonthSelector" class="mt-1 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-purple-500/40 text-sm sm:text-base font-black text-purple-600 dark:text-purple-400 focus:outline-none"></select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="btnExportPdf" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:opacity-95 text-white font-extrabold text-xs sm:text-sm shadow-xl flex items-center gap-2 transition">
+            <i class="fa-solid fa-file-pdf text-base"></i>
+            <span>تصدير PDF </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PRINTABLE REPORT CANVAS -->
+      <div id="printableReportArea" class="space-y-8 rounded-3xl">
+        <!-- Report Masthead Banner -->
+        <div class="pdf-section rounded-3xl p-6 bg-gradient-to-l from-purple-900 via-slate-900 to-cyan-950 text-white border border-purple-500/30 shadow-xl flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl glitch-gradient flex items-center justify-center text-2xl shadow-lg">
+              <i class="fa-solid fa-gamepad"></i>
+            </div>
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black">التقرير المالي الشامل — تقارير جليتش</h2>
+              <p class="text-xs sm:text-sm text-cyan-300 font-bold mt-0.5">فترة التقرير: <span id="reportHeaderPeriodLabel">--</span></p>
+            </div>
+          </div>
+          <div class="text-left text-xs text-slate-300">
+            <div>تاريخ الاستخراج: <span id="reportGeneratedDate" class="font-bold text-white"></span></div>
+            <div class="mt-0.5 text-emerald-400 font-bold">Glitch Financial Intelligence</div>
+          </div>
+        </div>
+
+        <!-- PART 1: FINANCIAL SUMMARY & TIME COMPARISONS -->
+        <div class="pdf-section space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-purple-600 text-white font-black flex items-center justify-center text-sm">1</span>
+            <h3 class="text-lg sm:text-xl font-black">الجزء الأول: الملخص المالي والمقارنات الزمنية</h3>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Total Income -->
+            <div class="rounded-3xl p-5 bg-white dark:bg-glitch-darkCard border-2 border-emerald-500/40 shadow-lg">
+              <div class="flex items-center justify-between mb-2">
+                <span id="cardCurMonthIncLabel" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">إجمالي الداخل</span>
+                <span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center"><i class="fa-solid fa-arrow-trend-up"></i></span>
+              </div>
+              <div id="repCurIncome" class="text-2xl sm:text-3xl font-black text-emerald-500">0 ج.م</div>
+              <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span id="lblPrevMonth1" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repIncVsPrev" class="font-extrabold">--</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span id="lblPrev2Month1" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repIncVsPrev2" class="font-extrabold">--</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span id="lblLastYrMonth1" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repIncVsLastYr" class="font-extrabold">--</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Total Expenses -->
+            <div class="rounded-3xl p-5 bg-white dark:bg-glitch-darkCard border-2 border-rose-500/40 shadow-lg">
+              <div class="flex items-center justify-between mb-2">
+                <span id="cardCurMonthExpLabel" class="text-xs font-extrabold text-rose-600 dark:text-rose-400">إجمالي الخارج</span>
+                <span class="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center"><i class="fa-solid fa-arrow-trend-down"></i></span>
+              </div>
+              <div id="repCurExpense" class="text-2xl sm:text-3xl font-black text-rose-500">0 ج.م</div>
+              <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span id="lblPrevMonth2" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repExpVsPrev" class="font-extrabold">--</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span id="lblPrev2Month2" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repExpVsPrev2" class="font-extrabold">--</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span id="lblLastYrMonth2" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repExpVsLastYr" class="font-extrabold">--</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Net Profit -->
+            <div class="rounded-3xl p-5 bg-white dark:bg-glitch-darkCard border-2 border-purple-500/50 shadow-lg">
+              <div class="flex items-center justify-between mb-2">
+                <span id="cardCurMonthProfLabel" class="text-xs font-extrabold text-purple-600 dark:text-purple-400">صافي الربح</span>
+                <span class="w-9 h-9 rounded-xl bg-purple-500/15 text-purple-500 flex items-center justify-center"><i class="fa-solid fa-coins"></i></span>
+              </div>
+              <div id="repCurProfit" class="text-2xl sm:text-3xl font-black text-purple-500">0 ج.م</div>
+              <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span id="lblPrevMonth3" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repProfVsPrev" class="font-extrabold">--</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span id="lblPrev2Month3" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repProfVsPrev2" class="font-extrabold">--</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span id="lblLastYrMonth3" class="text-slate-500 dark:text-slate-400 font-bold">--</span>
+                  <span id="repProfVsLastYr" class="font-extrabold">--</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detailed Monthly & Year-over-Year Comparison Table -->
+          <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-lg overflow-x-auto">
+            <h4 class="text-sm font-extrabold mb-3 text-cyan-500 flex items-center gap-2">
+              <i class="fa-solid fa-scale-balanced"></i>
+              <span>جدول المقارنة الزمنية</span>
+            </h4>
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-slate-100 dark:bg-slate-900 font-extrabold">
+                <tr>
+                  <th class="p-3 rounded-r-xl">البند</th>
+                  <th id="thCurM" class="p-3">--</th>
+                  <th id="thPrevM" class="p-3">--</th>
+                  <th class="p-3">التغير %</th>
+                  <th id="thPrev2M" class="p-3">--</th>
+                  <th class="p-3">التغير %</th>
+                  <th id="thLastYrM" class="p-3">--</th>
+                  <th class="p-3 rounded-l-xl">التغير %</th>
+                </tr>
+              </thead>
+              <tbody id="part1ComparisonBody" class="divide-y divide-slate-200 dark:divide-slate-800 font-bold"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PART 2: REVENUE / INPUTS REPORT (MAIN & SUB) -->
+        <div class="pdf-section space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center text-sm">2</span>
+            <h3 class="text-lg sm:text-xl font-black">الجزء الثاني: تقرير المدخلات والإيرادات (رئيسي وفرعي)</h3>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 2A: Main Categories Revenue -->
+            <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-emerald-500/30 p-5 shadow-lg space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h4 class="font-black text-base text-emerald-500">أولاً: المدخلات حسب التصنيف الرئيسي</h4>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 font-bold">ترتيب تنازلي</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر تصنيف رئيسي دخلاً</div>
+                  <div id="topIncMainName" class="text-base font-black text-emerald-500 mt-0.5">--</div>
+                  <div id="topIncMainVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر فترة (يوم) للمدخلات</div>
+                  <div id="peakIncMainPeriod" class="text-base font-black text-cyan-500 mt-0.5">--</div>
+                  <div id="peakIncMainPeriodVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+              </div>
+              <div id="incMainRankingList" class="space-y-3"></div>
+            </div>
+
+            <!-- 2B: Sub-Categories Revenue -->
+            <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-emerald-500/30 p-5 shadow-lg space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h4 class="font-black text-base text-emerald-500">ثانياً: المدخلات حسب التصنيف الفرعي</h4>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 font-bold">ترتيب تنازلي</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر تصنيف فرعي دخلاً</div>
+                  <div id="topIncSubName" class="text-base font-black text-emerald-500 mt-0.5">--</div>
+                  <div id="topIncSubVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر فترة ذروة للإيرادات</div>
+                  <div id="peakIncSubPeriod" class="text-base font-black text-cyan-500 mt-0.5">--</div>
+                  <div id="peakIncSubPeriodVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+              </div>
+              <div id="incSubRankingList" class="space-y-3"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PART 3: EXPENSES REPORT (MAIN & SUB) -->
+        <div class="pdf-section space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-rose-600 text-white font-black flex items-center justify-center text-sm">3</span>
+            <h3 class="text-lg sm:text-xl font-black">الجزء الثالث: تقرير المصروفات (رئيسي وفرعي)</h3>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 3A: Main Categories Expenses -->
+            <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-rose-500/30 p-5 shadow-lg space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h4 class="font-black text-base text-rose-500">أولاً: المصروفات حسب التصنيف الرئيسي</h4>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-500 font-bold">ترتيب تنازلي</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر مصروف رئيسي</div>
+                  <div id="topExpMainName" class="text-base font-black text-rose-500 mt-0.5">--</div>
+                  <div id="topExpMainVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر فترة (يوم) للمصروفات</div>
+                  <div id="peakExpMainPeriod" class="text-base font-black text-amber-500 mt-0.5">--</div>
+                  <div id="peakExpMainPeriodVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+              </div>
+              <div id="expMainRankingList" class="space-y-3"></div>
+            </div>
+
+            <!-- 3B: Sub-Categories Expenses -->
+            <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-rose-500/30 p-5 shadow-lg space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h4 class="font-black text-base text-rose-500">ثانياً: المصروفات حسب التصنيف الفرعي</h4>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-500 font-bold">ترتيب تنازلي</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر مصروف فرعي</div>
+                  <div id="topExpSubName" class="text-base font-black text-rose-500 mt-0.5">--</div>
+                  <div id="topExpSubVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">أكبر فترة ذروة للمصروفات</div>
+                  <div id="peakExpSubPeriod" class="text-base font-black text-amber-500 mt-0.5">--</div>
+                  <div id="peakExpSubPeriodVal" class="text-xs font-extrabold mt-0.5">0 ج.م</div>
+                </div>
+              </div>
+              <div id="expSubRankingList" class="space-y-3"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PART 4: TOP REVENUE ITEMS COMPARISON -->
+        <div class="pdf-section space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-cyan-600 text-white font-black flex items-center justify-center text-sm">4</span>
+            <h3 class="text-lg sm:text-xl font-black">الجزء الرابع: مقارنة أعلى بنود الإيرادات</h3>
+          </div>
+          <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-lg overflow-x-auto">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-extrabold">
+                <tr>
+                  <th class="p-3 rounded-r-xl">بند الإيراد</th>
+                  <th id="thPart4Cur" class="p-3">--</th>
+                  <th id="thPart4Prev" class="p-3">--</th>
+                  <th class="p-3">التغير %</th>
+                  <th id="thPart4LastYr" class="p-3">--</th>
+                  <th class="p-3 rounded-l-xl">التغير %</th>
+                </tr>
+              </thead>
+              <tbody id="part4TopRevenueBody" class="divide-y divide-slate-200 dark:divide-slate-800 font-bold"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PART 5: TOP EXPENSE ITEMS COMPARISON -->
+        <div class="pdf-section space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-amber-600 text-white font-black flex items-center justify-center text-sm">5</span>
+            <h3 class="text-lg sm:text-xl font-black">الجزء الخامس: مقارنة أعلى بنود المصروفات</h3>
+          </div>
+          <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-lg overflow-x-auto">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-rose-500/10 text-rose-700 dark:text-rose-300 font-extrabold">
+                <tr>
+                  <th class="p-3 rounded-r-xl">بند المصروف</th>
+                  <th id="thPart5Cur" class="p-3">--</th>
+                  <th id="thPart5Prev" class="p-3">--</th>
+                  <th class="p-3">التغير %</th>
+                  <th id="thPart5LastYr" class="p-3">--</th>
+                  <th class="p-3 rounded-l-xl">التغير %</th>
+                </tr>
+              </thead>
+              <tbody id="part5TopExpenseBody" class="divide-y divide-slate-200 dark:divide-slate-800 font-bold"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PART 6: BUSINESS TRAJECTORY & HEALTH DIAGNOSTICS (PURE SVG CHART) -->
+        <div class="pdf-section space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white font-black flex items-center justify-center text-sm">6</span>
+            <h3 class="text-lg sm:text-xl font-black">الجزء السادس: التقرير التوضيحي ومسار العمل (تقييم صحة البيزنس)</h3>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Custom Interactive SVG Trajectory Chart -->
+            <div class="lg:col-span-7 rounded-3xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-5 shadow-lg flex flex-col justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h4 class="text-sm font-extrabold flex items-center gap-2 text-purple-500">
+                  <i class="fa-solid fa-chart-line"></i>
+                  <span>خط مسار العمل (تطور الإيرادات والمصروفات وصافي الربح)</span>
+                </h4>
+                <div class="flex items-center gap-3 text-[11px] font-bold">
+                  <span class="inline-flex items-center gap-1 text-emerald-500"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> الداخل</span>
+                  <span class="inline-flex items-center gap-1 text-rose-500"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> الخارج</span>
+                  <span class="inline-flex items-center gap-1 text-purple-500"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> صافي الربح</span>
+                </div>
+              </div>
+              <div id="svgTrajectoryContainer" class="w-full overflow-x-auto"></div>
+            </div>
+
+            <!-- Smart Diagnostic Health Card -->
+            <div class="lg:col-span-5 rounded-3xl bg-white dark:bg-glitch-darkCard border-2 border-purple-500/30 p-6 shadow-lg flex flex-col justify-between space-y-4">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-extrabold text-slate-500 dark:text-slate-400">مؤشر الحالة المالية</span>
+                  <span id="healthStatusBadge" class="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-500">ممتاز ومستقر</span>
+                </div>
+                <h4 id="healthHeadline" class="text-lg font-black mb-2 leading-snug">--</h4>
+                <p id="healthNarrative" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+              </div>
+
+              <!-- Key Ratios Progress Bars -->
+              <div class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  <div class="flex justify-between text-xs font-bold mb-1">
+                    <span>هامش صافي الربح (Profit Margin)</span>
+                    <span id="profitMarginPct" class="text-emerald-500 font-black">0%</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div id="profitMarginBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-bold mb-1">
+                    <span>نسبة المصروفات إلى الإيرادات (Expense Ratio)</span>
+                    <span id="expenseRatioPct" class="text-amber-500 font-black">0%</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div id="expenseRatioBar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Actionable Recommendations -->
+              <div id="healthRecommendations" class="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/25 text-xs space-y-1.5"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDCZXknFdCmdURUS6LS_Kei6W3MYiHYHEA",
+      authDomain: "glitch-report-ad113.firebaseapp.com",
+      databaseURL: "https://glitch-report-ad113-default-rtdb.firebaseio.com",
+      projectId: "glitch-report-ad113",
+      storageBucket: "glitch-report-ad113.firebasestorage.app",
+      messagingSenderId: "594154958017",
+      appId: "1:594154958017:web:7f9003eb64ee913bdcf840"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+  </script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTS & INITIAL CATEGORIES
+      // =========================================================================
+      const STORAGE_KEYS = {
+        TRANSACTIONS: 'glitch_reports_tx_v3',
+        CATEGORIES: 'glitch_reports_cat_v3',
+        INITIALIZED: 'glitch_reports_init_v3',
+        THEME: 'glitch_reports_theme_v3'
+      };
+
+      const ARABIC_MONTHS = [
+        'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+        'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+      ];
+
+      const DEFAULT_CATEGORIES = [
+        {
+          id: 'cat_ps',
+          name: 'بلايستيشن',
+          type: 'income',
+          subs: ['أجهزة 1-4', 'أجهزة 5-7', 'بطولات فيفا', 'سهر وباقات']
+        },
+        {
+          id: 'cat_cafe',
+          name: 'كافيه ومشروبات',
+          type: 'income',
+          subs: ['ستينج وفيوري', 'عصائر فريش', 'كابتشينو وقهوة', 'مياه وبيبسي']
+        },
+        {
+          id: 'cat_extra',
+          name: 'خدمات إضافية',
+          type: 'income',
+          subs: ['شحن ألعاب', 'إكسسوارات']
+        },
+        {
+          id: 'cat_supplies',
+          name: 'مشتريات كافيه',
+          type: 'expense',
+          subs: ['خامات وعصائر', 'مشروبات غازية وطاقة', 'ثلج وأكواب 12 أونز']
+        },
+        {
+          id: 'cat_ops',
+          name: 'تشغيل وصيانة',
+          type: 'expense',
+          subs: ['صيانة دراعات وأجهزة', 'كهرباء وإنترنت', 'نظافة ومستلزمات']
+        },
+        {
+          id: 'cat_fixed',
+          name: 'رواتب وإيجار',
+          type: 'expense',
+          subs: ['إيجار المكان', 'رواتب الموظفين']
+        }
+      ];
+
+      let transactions = [];
+      let categories = [];
+      let pendingImportRows = [];
+      let currentView = 'home';
+
+      // =========================================================================
+      // ONLINE / OFFLINE CONNECTION INDICATOR
+      // =========================================================================
+      function initConnectionIndicator() {
+        const badge = document.getElementById('connStatusBadge');
+        const dot = document.getElementById('connStatusDot');
+        const text = document.getElementById('connStatusText');
+        if (!badge || !dot || !text) return;
+
+        let fbConnected = typeof navigator !== 'undefined' ? navigator.onLine : true;
+
+        function renderStatus() {
+          const isOnline = Boolean(navigator.onLine) && Boolean(fbConnected);
+          if (isOnline) {
+            badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+            text.textContent = 'متصل • أونلاين';
+          } else {
+            badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+            text.textContent = 'أوفلاين';
+          }
+        }
+
+        window.addEventListener('online', renderStatus);
+        window.addEventListener('offline', renderStatus);
+
+        if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          db.ref('.info/connected').on('value', (snap) => {
+            fbConnected = Boolean(snap.val());
+            renderStatus();
+          });
+        }
+
+        renderStatus();
+      }
+
+      // =========================================================================
+      // SAFE STORAGE, REALTIME SYNC & INITIALIZATION
+      // =========================================================================
+      function safeGetStorage(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function safeSetStorage(key, val) {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {
+          // Ignore storage quota errors in sandboxed iframes
+        }
+        if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          const safeKey = encodeURIComponent(key).replace(/\./g, '%2E');
+          db.ref('glitch_report_storage/' + safeKey).set(val);
+        }
+      }
+
+      function refreshActiveViewInstant() {
+        updateHomeCounters();
+        initTheme();
+
+        if (currentView === 'records') {
+          populateRecordFilters();
+          renderRecordsTable();
+        } else if (currentView === 'categories') {
+          renderCategoriesView();
+        } else if (currentView === 'reports') {
+          populateReportMonthSelector();
+          renderAllReports();
+        }
+      }
+
+      function startRealtimeSync() {
+        if (typeof db === 'undefined' || !db || typeof db.ref !== 'function') return;
+        db.ref('glitch_report_storage').on('value', (snapshot) => {
+          const cloudData = snapshot.val();
+          if (!cloudData || typeof cloudData !== 'object') return;
+          let changed = false;
+          Object.keys(cloudData).forEach((safeKey) => {
+            const key = decodeURIComponent(safeKey);
+            const val = cloudData[safeKey];
+            if (val !== null && val !== undefined) {
+              const currentLocal = safeGetStorage(key);
+              if (currentLocal !== val) {
+                try {
+                  window.localStorage.setItem(key, val);
+                } catch (e) {}
+                changed = true;
+              }
+            }
+          });
+          if (changed) {
+            loadInitialData();
+            refreshActiveViewInstant();
+          }
+        });
+      }
+
+      function initApp() {
+        initTheme();
+        loadInitialData();
+        bindAllEvents();
+        initConnectionIndicator();
+        updateHomeCounters();
+        navigateTo('home');
+        startRealtimeSync();
+      }
+
+      function initTheme() {
+        const savedTheme = safeGetStorage(STORAGE_KEYS.THEME) || 'dark';
+        const htmlEl = document.documentElement;
+        const iconEl = document.getElementById('themeIcon');
+        if (savedTheme === 'dark') {
+          htmlEl.classList.add('dark');
+          if (iconEl) iconEl.className = 'fa-solid fa-sun text-base';
+        } else {
+          htmlEl.classList.remove('dark');
+          if (iconEl) iconEl.className = 'fa-solid fa-moon text-base text-slate-700';
+        }
+      }
+
+      function toggleTheme() {
+        const htmlEl = document.documentElement;
+        const isDark = htmlEl.classList.toggle('dark');
+        safeSetStorage(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+        initTheme();
+        if (currentView === 'reports') {
+          renderAllReports();
+        }
+      }
+
+      function loadInitialData() {
+        const isInit = safeGetStorage(STORAGE_KEYS.INITIALIZED);
+        const storedCats = safeGetStorage(STORAGE_KEYS.CATEGORIES);
+        const storedTx = safeGetStorage(STORAGE_KEYS.TRANSACTIONS);
+
+        if (storedCats) {
+          try {
+            categories = JSON.parse(storedCats);
+          } catch (e) {
+            categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          }
+        } else {
+          categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          saveCategories();
+        }
+
+        if (!isInit) {
+          generate24MonthsDemoData(false);
+          safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
+        } else if (storedTx) {
+          try {
+            transactions = JSON.parse(storedTx);
+          } catch (e) {
+            transactions = [];
+          }
+        } else {
+          transactions = [];
+        }
+      }
+
+      function saveTransactions() {
+        safeSetStorage(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
+        safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
+        updateHomeCounters();
+      }
+
+      function saveCategories() {
+        safeSetStorage(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+        updateHomeCounters();
+      }
+
+      function updateHomeCounters() {
+        const totalEl = document.getElementById('homeTotalCount');
+        const catEl = document.getElementById('homeCatCount');
+        if (totalEl) totalEl.textContent = transactions.length.toLocaleString('en-US');
+        if (catEl) {
+          const totalSubs = categories.reduce((sum, c) => sum + (c.subs ? c.subs.length : 0), 0);
+          catEl.textContent = `${categories.length} رئيسي / ${totalSubs} فرعي`;
+        }
+      }
+
+      // =========================================================================
+      // EVENT BINDING (CENTRALIZED & RELIABLE)
+      // =========================================================================
+      function bindAllEvents() {
+        // Header Navigation & Utilities
+        document.getElementById('brandHomeLink').addEventListener('click', () => navigateTo('home'));
+        document.getElementById('headerHomeBtn').addEventListener('click', () => navigateTo('home'));
+        document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+        document.getElementById('btnDownloadTemplate').addEventListener('click', downloadEmptyTemplate);
+        document.getElementById('btnBackupData').addEventListener('click', backupData);
+        document.getElementById('btnRestoreTrigger').addEventListener('click', () => {
+          document.getElementById('restoreFileInput').click();
+        });
+        document.getElementById('restoreFileInput').addEventListener('change', restoreData);
+        document.getElementById('btnResetApp').addEventListener('click', promptResetApp);
+
+        // Home 4 Core Cards
+        document.getElementById('cardNavImport').addEventListener('click', () => navigateTo('import'));
+        document.getElementById('cardNavRecords').addEventListener('click', () => navigateTo('records'));
+        document.getElementById('cardNavCategories').addEventListener('click', () => navigateTo('categories'));
+        document.getElementById('cardNavReports').addEventListener('click', () => navigateTo('reports'));
+
+        // Import View
+        document.getElementById('btnTemplateInImport').addEventListener('click', downloadEmptyTemplate);
+        document.getElementById('btnLoadDemoData').addEventListener('click', () => generate24MonthsDemoData(true));
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('excelFileInput');
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', handleFileUpload);
+
+        ['dragenter', 'dragover'].forEach(evt => {
+          dropZone.addEventListener(evt, e => {
+            e.preventDefault();
+            dropZone.classList.add('border-emerald-500', 'bg-emerald-500/10');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+          dropZone.addEventListener(evt, e => {
+            e.preventDefault();
+            dropZone.classList.remove('border-emerald-500', 'bg-emerald-500/10');
+          });
+        });
+        dropZone.addEventListener('drop', e => {
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            processUploadedFile(e.dataTransfer.files[0]);
+          }
+        });
+
+        document.getElementById('btnConfirmAppend').addEventListener('click', () => confirmImport('append'));
+        document.getElementById('btnConfirmReplace').addEventListener('click', () => confirmImport('replace'));
+        document.getElementById('btnCancelPreview').addEventListener('click', cancelImportPreview);
+
+        // Records View
+        document.getElementById('btnExportRecordsExcel').addEventListener('click', exportCurrentRecords);
+        document.getElementById('btnClearAllRecords').addEventListener('click', promptClearAllRecords);
+        document.getElementById('recordSearchInput').addEventListener('input', renderRecordsTable);
+        document.getElementById('recordMonthFilter').addEventListener('change', renderRecordsTable);
+        document.getElementById('recordTypeFilter').addEventListener('change', renderRecordsTable);
+        document.getElementById('recordMainCatFilter').addEventListener('change', renderRecordsTable);
+
+        // Edit Modal
+        document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+        document.getElementById('cancelEditModalBtn').addEventListener('click', closeEditModal);
+        document.getElementById('editTxMainCat').addEventListener('change', populateEditSubCats);
+        document.getElementById('editTransactionForm').addEventListener('submit', handleSaveEditedTransaction);
+
+        // Categories View
+        document.getElementById('addMainCategoryForm').addEventListener('submit', handleAddMainCategory);
+
+        // Reports View
+        document.getElementById('reportMonthSelector').addEventListener('change', renderAllReports);
+        document.getElementById('btnExportPdf').addEventListener('click', exportReportToPDF);
+      }
+
+      // =========================================================================
+      // NAVIGATION
+      // =========================================================================
+      function navigateTo(viewName) {
+        currentView = viewName;
+        const views = ['home', 'import', 'records', 'categories', 'reports'];
+        views.forEach(v => {
+          const el = document.getElementById(`view-${v}`);
+          if (el) el.classList.add('hidden');
+        });
+        const targetEl = document.getElementById(`view-${viewName}`);
+        if (targetEl) targetEl.classList.remove('hidden');
+
+        const homeBtn = document.getElementById('headerHomeBtn');
+        if (viewName === 'home') {
+          homeBtn.classList.add('hidden');
+          homeBtn.classList.remove('flex');
+        } else {
+          homeBtn.classList.remove('hidden');
+          homeBtn.classList.add('flex');
+        }
+
+        if (viewName === 'records') {
+          populateRecordFilters();
+          renderRecordsTable();
+        } else if (viewName === 'categories') {
+          renderCategoriesView();
+        } else if (viewName === 'reports') {
+          populateReportMonthSelector();
+          renderAllReports();
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // =========================================================================
+      // TOAST & CONFIRMATION UI
+      // =========================================================================
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const colors = {
+          success: 'bg-emerald-600 text-white border-emerald-400',
+          error: 'bg-rose-600 text-white border-rose-400',
+          info: 'bg-purple-600 text-white border-purple-400'
+        };
+        const icons = {
+          success: 'fa-circle-check',
+          error: 'fa-circle-exclamation',
+          info: 'fa-circle-info'
+        };
+        toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border ${colors[type] || colors.info} text-xs sm:text-sm font-bold transition-all duration-300 opacity-0 translate-y-2`;
+        toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span>${message}</span>`;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3500);
+      }
+
+      function showConfirm(title, message, onConfirm) {
+        const modal = document.getElementById('confirmModal');
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        };
+
+        okBtn.onclick = () => {
+          cleanup();
+          onConfirm();
+        };
+        cancelBtn.onclick = cleanup;
+      }
+
+      function promptResetApp() {
+        showConfirm(
+          'مسح البرنامج وتصفير البيانات',
+          'سيتم مسح جميع السجلات والبيانات المخزنة في البرنامج والبدء من الصفر (يمكنك استعادتها لاحقاً من النسخة الاحتياطية أو تحميل البيانات التجريبية). هل تريد المتابعة؟',
+          () => {
+            transactions = [];
+            categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+            saveCategories();
+            saveTransactions();
+            navigateTo('home');
+            showToast('تم مسح البرنامج وتصفير البيانات بنجاح!', 'info');
+          }
+        );
+      }
+
+      // =========================================================================
+      // EXCEL / CSV TEMPLATE & IMPORT (WITH NATIVE FALLBACK)
+      // =========================================================================
+      function downloadEmptyTemplate() {
+        const rows = [
+          ['No.', 'Date', 'Main Category', 'sub-category', 'Amount', 'Note'],
+          [1, '2026-12-01', 'بلايستيشن', 'أجهزة 5-7', 350, 'إيراد جلسات بلايستيشن'],
+          [2, '2026-12-01', 'كافيه ومشروبات', 'ستينج وفيوري', 140, 'مبيعات مشروبات طاقة'],
+          [3, '2026-12-01', 'تشغيل وصيانة', 'كهرباء وإنترنت', 500, 'سداد فاتورة الكهرباء']
+        ];
+
+        if (typeof window.XLSX !== 'undefined') {
+          try {
+            const ws = window.XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [{ wch: 8 }, { wch: 15 }, { wch: 22 }, { wch: 22 }, { wch: 14 }, { wch: 35 }];
+            const wb = window.XLSX.utils.book_new();
+            window.XLSX.utils.book_append_sheet(wb, ws, 'Glitch_Template');
+            window.XLSX.writeFile(wb, 'Glitch_Reports_Template.xlsx');
+            showToast('تم تحميل شيت الإكسيل الفارغ بنجاح!', 'success');
+            return;
+          } catch (e) {
+            // Fall back to CSV below
+          }
+        }
+
+        const csvContent = '\uFEFF' + rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Glitch_Reports_Template.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('تم تحميل قالب البيانات بنجاح!', 'success');
+      }
+
+      function handleFileUpload(event) {
+        const file = event.target.files && event.target.files[0];
+        if (file) {
+          processUploadedFile(file);
+          event.target.value = '';
+        }
+      }
+
+      function normalizeDateStr(raw) {
+        if (!raw) return new Date().toISOString().slice(0, 10);
+        if (typeof raw === 'number') {
+          const utcDays = Math.floor(raw - 25569);
+          const dateObj = new Date(utcDays * 86400 * 1000);
+          return dateObj.toISOString().slice(0, 10);
+        }
+        const s = String(raw).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+          return parsed.toISOString().slice(0, 10);
+        }
+        return s;
+      }
+
+      function inferType(mainCat, subCat, rawAmt) {
+        const mLow = String(mainCat || '').trim().toLowerCase();
+        const sLow = String(subCat || '').trim().toLowerCase();
+        const found = categories.find(c => c.name.trim().toLowerCase() === mLow);
+        if (found) return found.type;
+
+        const expWords = ['مصروف', 'خارج', 'إيجار', 'ايجار', 'كهرباء', 'نت', 'إنترنت', 'صيانة', 'رواتب', 'مرتب', 'مشتريات', 'خامات', 'تشغيل', 'expense'];
+        if (expWords.some(w => mLow.includes(w) || sLow.includes(w))) return 'expense';
+        if (Number(rawAmt) < 0) return 'expense';
+        return 'income';
+      }
+
+      function parseCSVText(text) {
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
+        if (lines.length < 2) return [];
+        const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+        const result = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g) || lines[i].split(',');
+          const rowObj = {};
+          headers.forEach((h, idx) => {
+            rowObj[h] = (cols[idx] || '').replace(/^"|"$/g, '').trim();
+          });
+          result.push(rowObj);
+        }
+        return result;
+      }
+
+      function processUploadedFile(file) {
+        const isCSV = file.name.toLowerCase().endsWith('.csv');
+        const reader = new FileReader();
+
+        reader.onload = function (e) {
+          try {
+            let jsonRows = [];
+            if (isCSV || typeof window.XLSX === 'undefined') {
+              const text = typeof e.target.result === 'string'
+                ? e.target.result
+                : new TextDecoder('utf-8').decode(new Uint8Array(e.target.result));
+              jsonRows = parseCSVText(text);
+            } else {
+              const data = new Uint8Array(e.target.result);
+              const wb = window.XLSX.read(data, { type: 'array' });
+              const sheet = wb.Sheets[wb.SheetNames[0]];
+              jsonRows = window.XLSX.utils.sheet_to_json(sheet, { defval: '' });
+            }
+
+            if (!jsonRows || jsonRows.length === 0) {
+              showToast('الملف فارغ أو لا يحتوي على صفوف صالحة!', 'error');
+              return;
+            }
+
+            pendingImportRows = jsonRows.map((row, idx) => {
+              const keys = Object.keys(row);
+              const getCol = (names) => {
+                for (const n of names) {
+                  const foundKey = keys.find(k => k.trim().toLowerCase() === n.toLowerCase());
+                  if (foundKey !== undefined) return row[foundKey];
+                }
+                return '';
+              };
+
+              const noVal = getCol(['No.', 'No', 'رقم', 'م']) || (transactions.length + idx + 1);
+              const dateVal = normalizeDateStr(getCol(['Date', 'التاريخ']));
+              const mainCatVal = String(getCol(['Main Category', 'MainCategory', 'البند الرئيسي']) || 'غير مصنف').trim();
+              const subCatVal = String(getCol(['sub-category', 'Sub Category', 'SubCategory', 'البند الفرعي']) || 'عام').trim();
+              const rawAmt = parseFloat(String(getCol(['Amount', 'القيمة', 'المبلغ'])).replace(/[^0-9.-]/g, '')) || 0;
+              const noteVal = String(getCol(['Note', 'Notes', 'ملاحظة', 'ملاحظات']) || '').trim();
+              const txType = inferType(mainCatVal, subCatVal, rawAmt);
+
+              return {
+                id: 'tx_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+                no: noVal,
+                date: dateVal,
+                mainCategory: mainCatVal,
+                subCategory: subCatVal,
+                amount: Math.abs(rawAmt),
+                type: txType,
+                note: noteVal
+              };
+            }).filter(r => r.amount > 0);
+
+            if (pendingImportRows.length === 0) {
+              showToast('لم يتم العثور على قيم مالية صالحة في الملف!', 'error');
+              return;
+            }
+
+            renderImportPreview();
+            showToast(`تم قراءة ${pendingImportRows.length} حركة بنجاح! راجعها ثم اضغط إضافة.`, 'info');
+          } catch (err) {
+            showToast('تعذر قراءة الملف. تأكد من تنسيق الأعمدة.', 'error');
+          }
+        };
+
+        if (isCSV || typeof window.XLSX === 'undefined') {
+          reader.readAsText(file, 'UTF-8');
+        } else {
+          reader.readAsArrayBuffer(file);
+        }
+      }
+
+      function renderImportPreview() {
+        const card = document.getElementById('importPreviewCard');
+        const body = document.getElementById('importPreviewBody');
+        document.getElementById('previewRowCount').textContent = pendingImportRows.length;
+
+        body.innerHTML = pendingImportRows.map((row, idx) => `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <td class="p-3 font-bold">${row.no}</td>
+            <td class="p-3 font-mono text-xs">${row.date}</td>
+            <td class="p-3 font-bold">${row.mainCategory}</td>
+            <td class="p-3">${row.subCategory}</td>
+            <td class="p-3 font-black ${row.type === 'income' ? 'text-emerald-500' : 'text-rose-500'}">${formatCurrency(row.amount)}</td>
+            <td class="p-3">
+              <select data-preview-idx="${idx}" class="preview-type-select px-2 py-1 rounded-lg text-xs font-extrabold ${row.type === 'income' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">
+                <option value="income" ${row.type === 'income' ? 'selected' : ''}>داخل</option>
+                <option value="expense" ${row.type === 'expense' ? 'selected' : ''}>خارج</option>
+              </select>
+            </td>
+            <td class="p-3 text-slate-500 dark:text-slate-400 text-xs">${row.note || '-'}</td>
+          </tr>
+        `).join('');
+
+        body.querySelectorAll('.preview-type-select').forEach(sel => {
+          sel.addEventListener('change', function () {
+            const i = Number(this.getAttribute('data-preview-idx'));
+            pendingImportRows[i].type = this.value;
+            renderImportPreview();
+          });
+        });
+
+        card.classList.remove('hidden');
+      }
+
+      function syncCategoriesFromRows(rows) {
+        rows.forEach(tx => {
+          let mainObj = categories.find(c => c.name.trim() === tx.mainCategory.trim());
+          if (!mainObj) {
+            mainObj = {
+              id: 'cat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              name: tx.mainCategory.trim(),
+              type: tx.type,
+              subs: []
+            };
+            categories.push(mainObj);
+          }
+          if (tx.subCategory && !mainObj.subs.includes(tx.subCategory.trim())) {
+            mainObj.subs.push(tx.subCategory.trim());
+          }
+        });
+        saveCategories();
+      }
+
+      function confirmImport(mode) {
+        if (pendingImportRows.length === 0) return;
+        syncCategoriesFromRows(pendingImportRows);
+        if (mode === 'replace') {
+          transactions = [...pendingImportRows];
+        } else {
+          transactions = [...transactions, ...pendingImportRows];
+        }
+        saveTransactions();
+        const count = pendingImportRows.length;
+        cancelImportPreview();
+        showToast(`تم حفظ ${count} حركة مالية بنجاح!`, 'success');
+        navigateTo('reports');
+      }
+
+      function cancelImportPreview() {
+        pendingImportRows = [];
+        document.getElementById('importPreviewCard').classList.add('hidden');
+        document.getElementById('importPreviewBody').innerHTML = '';
+      }
+
+      // =========================================================================
+      // 24-MONTH REALISTIC DEMO DATASET (JAN 2025 - DEC 2026)
+      // =========================================================================
+      function generate24MonthsDemoData(showFeedback = true) {
+        let counter = 1;
+        const demo = [];
+        const addEntry = (date, main, sub, amount, type, note) => {
+          demo.push({
+            id: 'demo_' + counter + '_' + Math.random().toString(36).slice(2, 6),
+            no: counter++,
+            date,
+            mainCategory: main,
+            subCategory: sub,
+            amount: Math.round(amount),
+            type,
+            note
+          });
+        };
+
+        const seasonFactors = [0.92, 0.95, 1.15, 1.12, 1.03, 1.20, 1.26, 1.30, 1.05, 1.10, 1.18, 1.24];
+        const years = [
+          { year: 2025, baseScale: 0.85, rent: 4500, salaryScale: 0.90 },
+          { year: 2026, baseScale: 1.06, rent: 5000, salaryScale: 1.00 }
+        ];
+
+        years.forEach(({ year, baseScale, rent, salaryScale }) => {
+          for (let m = 0; m < 12; m++) {
+            const mm = String(m + 1).padStart(2, '0');
+            const ym = `${year}-${mm}`;
+            const mLabel = `${ARABIC_MONTHS[m]} ${year}`;
+            const scale = baseScale * seasonFactors[m];
+            const w1 = 1 + (((m * 7 + year) % 5) - 2) * 0.025;
+            const w2 = 1 + (((m * 3 + year) % 4) - 1.5) * 0.03;
+
+            addEntry(`${ym}-04`, 'بلايستيشن', 'أجهزة 5-7', 4300 * scale * w1, 'income', `غرف PS5 الأسبوع الأول - ${mLabel}`);
+            addEntry(`${ym}-10`, 'بلايستيشن', 'أجهزة 1-4', 3200 * scale * w2, 'income', `صالة PS4 - ${mLabel}`);
+            addEntry(`${ym}-17`, 'بلايستيشن', 'بطولات فيفا', 3800 * scale * w1, 'income', `بطولة منتصف الشهر - ${mLabel}`);
+            addEntry(`${ym}-24`, 'بلايستيشن', 'سهر وباقات', 4900 * scale * w2, 'income', `باقات السهر والويك إند - ${mLabel}`);
+            addEntry(`${ym}-27`, 'بلايستيشن', 'أجهزة 5-7', 2900 * scale * w1, 'income', `حجوزات مالتي نهاية الشهر - ${mLabel}`);
+
+            addEntry(`${ym}-06`, 'كافيه ومشروبات', 'ستينج وفيوري', 2250 * scale * w2, 'income', `مشروبات طاقة - ${mLabel}`);
+            addEntry(`${ym}-12`, 'كافيه ومشروبات', 'عصائر فريش', 1950 * scale * (m >= 4 && m <= 8 ? 1.25 : 0.9), 'income', `مانجو وليمون نعناع - ${mLabel}`);
+            addEntry(`${ym}-19`, 'كافيه ومشروبات', 'كابتشينو وقهوة', 1750 * scale * (m <= 2 || m >= 9 ? 1.22 : 0.88), 'income', `مشروبات ساخنة - ${mLabel}`);
+            addEntry(`${ym}-25`, 'كافيه ومشروبات', 'مياه وبيبسي', 1480 * scale * w1, 'income', `مشروبات غازية ومياه - ${mLabel}`);
+
+            addEntry(`${ym}-14`, 'خدمات إضافية', 'شحن ألعاب', 1150 * scale * w2, 'income', `شحن كوينز واشتراكات - ${mLabel}`);
+            addEntry(`${ym}-22`, 'خدمات إضافية', 'إكسسوارات', 780 * scale * w1, 'income', `جرابات وأغطية أنالوج - ${mLabel}`);
+
+            addEntry(`${ym}-01`, 'رواتب وإيجار', 'إيجار المكان', rent, 'expense', `إيجار المقر - ${mLabel}`);
+            addEntry(`${ym}-28`, 'رواتب وإيجار', 'رواتب الموظفين', 6800 * salaryScale, 'expense', `رواتب الشيفت الصباحي والمسائي - ${mLabel}`);
+
+            addEntry(`${ym}-05`, 'مشتريات كافيه', 'مشروبات غازية وطاقة', 2450 * scale * w1, 'expense', `توريد كراتين ستينج وفيوري وبيبسي - ${mLabel}`);
+            addEntry(`${ym}-15`, 'مشتريات كافيه', 'خامات وعصائر', 1620 * scale * w2, 'expense', `بن وفواكه وسكر - ${mLabel}`);
+            addEntry(`${ym}-21`, 'مشتريات كافيه', 'ثلج وأكواب 12 أونز', 650 * scale, 'expense', `أكواب 12 أونز وثلج - ${mLabel}`);
+
+            addEntry(`${ym}-11`, 'تشغيل وصيانة', 'صيانة دراعات وأجهزة', 850 * w2, 'expense', `صيانة دراعات وتنظيف أجهزة - ${mLabel}`);
+            addEntry(`${ym}-16`, 'تشغيل وصيانة', 'كهرباء وإنترنت', (2200 + (m >= 5 && m <= 8 ? 600 : 150)) * (year === 2026 ? 1.06 : 1), 'expense', `كهرباء وفايبر - ${mLabel}`);
+            addEntry(`${ym}-23`, 'تشغيل وصيانة', 'نظافة ومستلزمات', 480 * salaryScale, 'expense', `منظفات ومعطرات - ${mLabel}`);
+          }
+        });
+
+        categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        saveCategories();
+        transactions = demo;
+        saveTransactions();
+
+        if (showFeedback) {
+          showToast('تم تحميل بيانات سنتين كاملتين (2025 و 2026 — 24 شهر) بنجاح!', 'success');
+          navigateTo('reports');
+        }
+      }
+
+      // =========================================================================
+      // DATA RECORDS LOG (VIEW 2)
+      // =========================================================================
+      function populateRecordFilters() {
+        const monthSelect = document.getElementById('recordMonthFilter');
+        const mainCatSelect = document.getElementById('recordMainCatFilter');
+        const prevMonthVal = monthSelect.value;
+        const prevCatVal = mainCatSelect.value;
+
+        const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
+        const sortedMonths = Array.from(monthsSet).sort().reverse();
+        monthSelect.innerHTML = `<option value="all">كل الشهور والسنوات (${transactions.length})</option>` +
+          sortedMonths.map(ym => `<option value="${ym}">${formatYearMonthArabic(ym)}</option>`).join('');
+        if (prevMonthVal && (prevMonthVal === 'all' || sortedMonths.includes(prevMonthVal))) {
+          monthSelect.value = prevMonthVal;
+        }
+
+        const catsSet = new Set(transactions.map(t => t.mainCategory));
+        mainCatSelect.innerHTML = `<option value="all">كل البنود الرئيسية</option>` +
+          Array.from(catsSet).map(c => `<option value="${c}">${c}</option>`).join('');
+        if (prevCatVal && (prevCatVal === 'all' || catsSet.has(prevCatVal))) {
+          mainCatSelect.value = prevCatVal;
+        }
+      }
+
+      function renderRecordsTable() {
+        const search = document.getElementById('recordSearchInput').value.trim().toLowerCase();
+        const monthFilter = document.getElementById('recordMonthFilter').value;
+        const typeFilter = document.getElementById('recordTypeFilter').value;
+        const mainCatFilter = document.getElementById('recordMainCatFilter').value;
+
+        const filtered = transactions.filter(tx => {
+          if (monthFilter !== 'all' && !tx.date.startsWith(monthFilter)) return false;
+          if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+          if (mainCatFilter !== 'all' && tx.mainCategory !== mainCatFilter) return false;
+          if (search) {
+            const hay = `${tx.no} ${tx.date} ${tx.mainCategory} ${tx.subCategory} ${tx.note}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        }).sort((a, b) => b.date.localeCompare(a.date));
+
+        let incSum = 0;
+        let expSum = 0;
+        filtered.forEach(t => {
+          if (t.type === 'income') incSum += t.amount;
+          else expSum += t.amount;
+        });
+
+        document.getElementById('filteredIncomeSum').textContent = formatCurrency(incSum);
+        document.getElementById('filteredExpenseSum').textContent = formatCurrency(expSum);
+        document.getElementById('filteredNetSum').textContent = formatCurrency(incSum - expSum);
+
+        const tbody = document.getElementById('recordsTableBody');
+        if (filtered.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" class="p-10 text-center text-slate-400">
+                <i class="fa-solid fa-folder-open text-3xl mb-2 block"></i>
+                <span>لا توجد بيانات مطابقة حالياً. يمكنك استيراد ملف إكسيل من شاشة تسجيل البيانات.</span>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(tx => `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <td class="p-3.5 font-extrabold text-slate-500 dark:text-slate-400">${tx.no}</td>
+            <td class="p-3.5 font-mono text-xs whitespace-nowrap">${tx.date}</td>
+            <td class="p-3.5 font-extrabold">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${tx.type === 'income' ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                ${tx.mainCategory}
+              </span>
+            </td>
+            <td class="p-3.5 font-semibold text-slate-600 dark:text-slate-300">${tx.subCategory}</td>
+            <td class="p-3.5 font-black whitespace-nowrap ${tx.type === 'income' ? 'text-emerald-500' : 'text-rose-500'}">
+              ${tx.type === 'income' ? '+' : '-'} ${formatCurrency(tx.amount)}
+            </td>
+            <td class="p-3.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">${tx.note || '-'}</td>
+            <td class="p-3.5 text-center whitespace-nowrap">
+              <button type="button" data-edit-id="${tx.id}" title="تعديل" class="btn-edit-tx w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-500 hover:bg-cyan-500 hover:text-white transition inline-flex items-center justify-center ml-1">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button type="button" data-del-id="${tx.id}" title="حذف" class="btn-del-tx w-8 h-8 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white transition inline-flex items-center justify-center">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('.btn-edit-tx').forEach(btn => {
+          btn.addEventListener('click', () => openEditModal(btn.getAttribute('data-edit-id')));
+        });
+        tbody.querySelectorAll('.btn-del-tx').forEach(btn => {
+          btn.addEventListener('click', () => deleteTransaction(btn.getAttribute('data-del-id')));
+        });
+      }
+
+      function openEditModal(txId) {
+        const tx = transactions.find(t => t.id === txId);
+        if (!tx) return;
+
+        document.getElementById('editTxId').value = tx.id;
+        document.getElementById('editTxNo').value = tx.no;
+        document.getElementById('editTxDate').value = tx.date;
+        document.getElementById('editTxAmount').value = tx.amount;
+        document.getElementById('editTxType').value = tx.type;
+        document.getElementById('editTxNote').value = tx.note || '';
+
+        const mainSelect = document.getElementById('editTxMainCat');
+        const allMains = new Set(categories.map(c => c.name));
+        allMains.add(tx.mainCategory);
+        mainSelect.innerHTML = Array.from(allMains).map(m => `<option value="${m}" ${m === tx.mainCategory ? 'selected' : ''}>${m}</option>`).join('');
+
+        populateEditSubCats();
+        document.getElementById('editTxSubCat').value = tx.subCategory;
+
+        const modal = document.getElementById('editModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function populateEditSubCats() {
+        const selectedMain = document.getElementById('editTxMainCat').value;
+        const catObj = categories.find(c => c.name === selectedMain);
+        const datalist = document.getElementById('editSubCatList');
+        datalist.innerHTML = catObj ? catObj.subs.map(s => `<option value="${s}"></option>`).join('') : '';
+        if (catObj) {
+          document.getElementById('editTxType').value = catObj.type;
+        }
+      }
+
+      function closeEditModal() {
+        const modal = document.getElementById('editModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function handleSaveEditedTransaction(e) {
+        e.preventDefault();
+        const id = document.getElementById('editTxId').value;
+        const idx = transactions.findIndex(t => t.id === id);
+        if (idx === -1) return;
+
+        transactions[idx] = {
+          ...transactions[idx],
+          no: document.getElementById('editTxNo').value.trim(),
+          date: document.getElementById('editTxDate').value,
+          mainCategory: document.getElementById('editTxMainCat').value.trim(),
+          subCategory: document.getElementById('editTxSubCat').value.trim(),
+          amount: Math.abs(parseFloat(document.getElementById('editTxAmount').value)) || 0,
+          type: document.getElementById('editTxType').value,
+          note: document.getElementById('editTxNote').value.trim()
+        };
+
+        saveTransactions();
+        closeEditModal();
+        renderRecordsTable();
+        showToast('تم تعديل الحركة المالية بنجاح!', 'success');
+      }
+
+      function deleteTransaction(txId) {
+        showConfirm('حذف حركة مالية', 'هل أنت متأكد من رغبتك في حذف هذه الحركة نهائياً؟', () => {
+          transactions = transactions.filter(t => t.id !== txId);
+          saveTransactions();
+          renderRecordsTable();
+          showToast('تم حذف الحركة بنجاح', 'info');
+        });
+      }
+
+      function promptClearAllRecords() {
+        if (transactions.length === 0) return;
+        showConfirm('مسح كافة السجلات', 'سيتم حذف جميع الحركات المالية المسجلة. هل تريد المتابعة؟', () => {
+          transactions = [];
+          saveTransactions();
+          populateRecordFilters();
+          renderRecordsTable();
+          showToast('تم مسح جميع البيانات', 'info');
+        });
+      }
+
+      function exportCurrentRecords() {
+        if (transactions.length === 0) {
+          showToast('لا توجد بيانات لتصديرها', 'error');
+          return;
+        }
+        const rows = [
+          ['No.', 'Date', 'Main Category', 'sub-category', 'Amount', 'Note'],
+          ...transactions.map(t => [t.no, t.date, t.mainCategory, t.subCategory, t.amount, t.note])
+        ];
+
+        if (typeof window.XLSX !== 'undefined') {
+          try {
+            const ws = window.XLSX.utils.aoa_to_sheet(rows);
+            const wb = window.XLSX.utils.book_new();
+            window.XLSX.utils.book_append_sheet(wb, ws, 'Glitch_Records');
+            window.XLSX.writeFile(wb, `Glitch_Records_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast('تم تصدير السجل إلى ملف إكسيل بنجاح!', 'success');
+            return;
+          } catch (e) {
+            // Fall back to CSV
+          }
+        }
+
+        const csvContent = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Glitch_Records_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('تم تصدير السجل بنجاح!', 'success');
+      }
+
+      // =========================================================================
+      // CATEGORIES MANAGEMENT (VIEW 3)
+      // =========================================================================
+      function handleAddMainCategory(e) {
+        e.preventDefault();
+        const nameInput = document.getElementById('newMainCatName');
+        const typeInput = document.getElementById('newMainCatType');
+        const name = nameInput.value.trim();
+        if (!name) return;
+
+        if (categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+          showToast('هذا البند الرئيسي مسجل بالفعل!', 'error');
+          return;
+        }
+
+        categories.push({
+          id: 'cat_' + Date.now(),
+          name,
+          type: typeInput.value,
+          subs: []
+        });
+        saveCategories();
+        nameInput.value = '';
+        renderCategoriesView();
+        showToast(`تم إضافة البند الرئيسي "${name}" بنجاح!`, 'success');
+      }
+
+      function addSubCategory(catId) {
+        const input = document.getElementById(`subInput_${catId}`);
+        const subName = input ? input.value.trim() : '';
+        if (!subName) return;
+
+        const cat = categories.find(c => c.id === catId);
+        if (!cat) return;
+        if (cat.subs.includes(subName)) {
+          showToast('هذا البند الفرعي موجود بالفعل!', 'error');
+          return;
+        }
+
+        cat.subs.push(subName);
+        saveCategories();
+        renderCategoriesView();
+        showToast(`تم إضافة "${subName}" داخل "${cat.name}"`, 'success');
+      }
+
+      function removeSubCategory(catId, subIndex) {
+        const cat = categories.find(c => c.id === catId);
+        if (!cat) return;
+        cat.subs.splice(subIndex, 1);
+        saveCategories();
+        renderCategoriesView();
+      }
+
+      function deleteMainCategory(catId) {
+        showConfirm('حذف بند رئيسي', 'هل تريد حذف هذا البند الرئيسي وكافة بنوده الفرعية؟', () => {
+          categories = categories.filter(c => c.id !== catId);
+          saveCategories();
+          renderCategoriesView();
+          showToast('تم حذف البند الرئيسي', 'info');
+        });
+      }
+
+      function renderCategoriesView() {
+        const container = document.getElementById('categoriesContainer');
+        container.innerHTML = categories.map(cat => {
+          const isInc = cat.type === 'income';
+          return `
+            <div class="rounded-3xl bg-white dark:bg-glitch-darkCard border-2 ${isInc ? 'border-emerald-500/30' : 'border-rose-500/30'} p-5 shadow-lg flex flex-col justify-between space-y-4">
+              <div>
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl ${isInc ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'} flex items-center justify-center text-lg">
+                      <i class="fa-solid ${isInc ? 'fa-arrow-down-short-wide' : 'fa-arrow-up-wide-short'}"></i>
+                    </div>
+                    <div>
+                      <h4 class="font-black text-base">${cat.name}</h4>
+                      <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${isInc ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">
+                        ${isInc ? 'داخل (إيراد)' : 'خارج (مصروف)'}
+                      </span>
+                    </div>
+                  </div>
+                  <button type="button" data-del-cat="${cat.id}" title="حذف البند الرئيسي" class="btn-del-main-cat w-8 h-8 rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-500 transition flex items-center justify-center">
+                    <i class="fa-solid fa-trash text-xs"></i>
+                  </button>
+                </div>
+
+                <div class="mt-4 flex flex-wrap gap-2">
+                  ${cat.subs.length === 0 ? '<span class="text-xs text-slate-400">لا توجد بنود فرعية بعد</span>' : ''}
+                  ${cat.subs.map((sub, sIdx) => `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                      <span>${sub}</span>
+                      <button type="button" data-cat-id="${cat.id}" data-sub-idx="${sIdx}" class="btn-del-sub-cat text-slate-400 hover:text-rose-500 transition">
+                        <i class="fa-solid fa-xmark text-[10px]"></i>
+                      </button>
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                <input type="text" id="subInput_${cat.id}" data-enter-cat="${cat.id}" placeholder="أضف بند فرعي جديد..." class="sub-cat-input flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+                <button type="button" data-add-sub="${cat.id}" title="إضافة بند فرعي" class="btn-add-sub-cat w-9 h-9 rounded-xl ${isInc ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-rose-500 hover:bg-rose-600'} text-white flex items-center justify-center shadow transition">
+                  <i class="fa-solid fa-plus text-xs"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.btn-del-main-cat').forEach(btn => {
+          btn.addEventListener('click', () => deleteMainCategory(btn.getAttribute('data-del-cat')));
+        });
+        container.querySelectorAll('.btn-del-sub-cat').forEach(btn => {
+          btn.addEventListener('click', () => removeSubCategory(btn.getAttribute('data-cat-id'), Number(btn.getAttribute('data-sub-idx'))));
+        });
+        container.querySelectorAll('.btn-add-sub-cat').forEach(btn => {
+          btn.addEventListener('click', () => addSubCategory(btn.getAttribute('data-add-sub')));
+        });
+        container.querySelectorAll('.sub-cat-input').forEach(inp => {
+          inp.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              addSubCategory(inp.getAttribute('data-enter-cat'));
+            }
+          });
+        });
+      }
+
+      // =========================================================================
+      // COMPREHENSIVE 6-PART REPORTS ENGINE (VIEW 4)
+      // =========================================================================
+      function populateReportMonthSelector() {
+        const selector = document.getElementById('reportMonthSelector');
+        const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
+        if (monthsSet.size === 0) {
+          monthsSet.add('2026-11');
+        }
+        const sorted = Array.from(monthsSet).sort().reverse();
+        const prevSelected = selector.value;
+        selector.innerHTML = sorted.map(ym => `<option value="${ym}">${formatYearMonthArabic(ym)}</option>`).join('');
+        if (prevSelected && sorted.includes(prevSelected)) {
+          selector.value = prevSelected;
+        } else if (sorted.includes('2026-11')) {
+          selector.value = '2026-11';
+        }
+      }
+
+      function shiftYearMonth(ym, yearDelta, monthDelta) {
+        const [y, m] = ym.split('-').map(Number);
+        const d = new Date(y + yearDelta, (m - 1) + monthDelta, 1);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+
+      function getMonthMetrics(ym) {
+        const list = transactions.filter(t => t.date.startsWith(ym));
+        let income = 0;
+        let expense = 0;
+        list.forEach(t => {
+          if (t.type === 'income') income += t.amount;
+          else expense += t.amount;
+        });
+        return {
+          ym,
+          list,
+          income,
+          expense,
+          profit: income - expense
+        };
+      }
+
+      function calcPctChange(current, previous) {
+        if (previous === 0) {
+          if (current === 0) return { pct: 0, text: '0%', isUp: true, neutral: true };
+          return { pct: 100, text: '+100%', isUp: current > 0, neutral: false };
+        }
+        const diff = ((current - previous) / Math.abs(previous)) * 100;
+        const rounded = Math.round(diff * 10) / 10;
+        const sign = rounded > 0 ? '+' : '';
+        return {
+          pct: rounded,
+          text: `${sign}${rounded}%`,
+          isUp: rounded >= 0,
+          neutral: rounded === 0
+        };
+      }
+
+      function renderChangeBadge(changeObj, invertColor = false) {
+        if (changeObj.neutral) {
+          return `<span class="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 text-xs font-extrabold">0%</span>`;
+        }
+        const good = invertColor ? !changeObj.isUp : changeObj.isUp;
+        const colorClass = good
+          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+          : 'bg-rose-500/15 text-rose-600 dark:text-rose-400';
+        const icon = changeObj.isUp ? 'fa-caret-up' : 'fa-caret-down';
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg ${colorClass} text-xs font-extrabold"><i class="fa-solid ${icon}"></i> ${changeObj.text}</span>`;
+      }
+
+      function renderAllReports() {
+        const selectedYm = document.getElementById('reportMonthSelector').value || '2026-11';
+        const prevYm = shiftYearMonth(selectedYm, 0, -1);
+        const prev2Ym = shiftYearMonth(selectedYm, 0, -2);
+        const lastYearYm = shiftYearMonth(selectedYm, -1, 0);
+
+        const curLabel = formatYearMonthArabic(selectedYm);
+        const prevLabel = formatYearMonthArabic(prevYm);
+        const prev2Label = formatYearMonthArabic(prev2Ym);
+        const lastYrLabel = formatYearMonthArabic(lastYearYm);
+
+        document.getElementById('reportHeaderPeriodLabel').textContent = curLabel;
+        document.getElementById('reportGeneratedDate').textContent = new Date().toLocaleDateString('ar-EG', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+
+        const cur = getMonthMetrics(selectedYm);
+        const prev = getMonthMetrics(prevYm);
+        const prev2 = getMonthMetrics(prev2Ym);
+        const lastYr = getMonthMetrics(lastYearYm);
+
+        document.getElementById('cardCurMonthIncLabel').textContent = `إجمالي الداخل (${curLabel})`;
+        document.getElementById('cardCurMonthExpLabel').textContent = `إجمالي الخارج (${curLabel})`;
+        document.getElementById('cardCurMonthProfLabel').textContent = `صافي الربح (${curLabel})`;
+
+        document.getElementById('repCurIncome').textContent = formatCurrency(cur.income);
+        document.getElementById('repCurExpense').textContent = formatCurrency(cur.expense);
+        document.getElementById('repCurProfit').textContent = formatCurrency(cur.profit);
+        document.getElementById('repCurProfit').className = `text-2xl sm:text-3xl font-black ${cur.profit >= 0 ? 'text-purple-500' : 'text-rose-500'}`;
+
+        ['1', '2', '3'].forEach(idx => {
+          document.getElementById(`lblPrevMonth${idx}`).textContent = prevLabel;
+          document.getElementById(`lblPrev2Month${idx}`).textContent = prev2Label;
+          document.getElementById(`lblLastYrMonth${idx}`).textContent = lastYrLabel;
+        });
+
+        document.getElementById('repIncVsPrev').innerHTML = renderChangeBadge(calcPctChange(cur.income, prev.income), false);
+        document.getElementById('repIncVsPrev2').innerHTML = renderChangeBadge(calcPctChange(cur.income, prev2.income), false);
+        document.getElementById('repIncVsLastYr').innerHTML = renderChangeBadge(calcPctChange(cur.income, lastYr.income), false);
+
+        document.getElementById('repExpVsPrev').innerHTML = renderChangeBadge(calcPctChange(cur.expense, prev.expense), true);
+        document.getElementById('repExpVsPrev2').innerHTML = renderChangeBadge(calcPctChange(cur.expense, prev2.expense), true);
+        document.getElementById('repExpVsLastYr').innerHTML = renderChangeBadge(calcPctChange(cur.expense, lastYr.expense), true);
+
+        document.getElementById('repProfVsPrev').innerHTML = renderChangeBadge(calcPctChange(cur.profit, prev.profit), false);
+        document.getElementById('repProfVsPrev2').innerHTML = renderChangeBadge(calcPctChange(cur.profit, prev2.profit), false);
+        document.getElementById('repProfVsLastYr').innerHTML = renderChangeBadge(calcPctChange(cur.profit, lastYr.profit), false);
+
+        document.getElementById('thCurM').textContent = curLabel;
+        document.getElementById('thPrevM').textContent = prevLabel;
+        document.getElementById('thPrev2M').textContent = prev2Label;
+        document.getElementById('thLastYrM').textContent = lastYrLabel;
+
+        document.getElementById('thPart4Cur').textContent = curLabel;
+        document.getElementById('thPart4Prev').textContent = prevLabel;
+        document.getElementById('thPart4LastYr').textContent = lastYrLabel;
+
+        document.getElementById('thPart5Cur').textContent = curLabel;
+        document.getElementById('thPart5Prev').textContent = prevLabel;
+        document.getElementById('thPart5LastYr').textContent = lastYrLabel;
+
+        const part1Rows = [
+          { label: 'إجمالي الداخل', c: cur.income, p1: prev.income, p2: prev2.income, ly: lastYr.income, invert: false, color: 'text-emerald-500' },
+          { label: 'إجمالي الخارج', c: cur.expense, p1: prev.expense, p2: prev2.expense, ly: lastYr.expense, invert: true, color: 'text-rose-500' },
+          { label: 'صافي الربح', c: cur.profit, p1: prev.profit, p2: prev2.profit, ly: lastYr.profit, invert: false, color: 'text-purple-500' }
+        ];
+
+        document.getElementById('part1ComparisonBody').innerHTML = part1Rows.map(r => `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+            <td class="p-3 font-black ${r.color}">${r.label}</td>
+            <td class="p-3 font-black">${formatCurrency(r.c)}</td>
+            <td class="p-3 text-slate-500 dark:text-slate-400">${formatCurrency(r.p1)}</td>
+            <td class="p-3">${renderChangeBadge(calcPctChange(r.c, r.p1), r.invert)}</td>
+            <td class="p-3 text-slate-500 dark:text-slate-400">${formatCurrency(r.p2)}</td>
+            <td class="p-3">${renderChangeBadge(calcPctChange(r.c, r.p2), r.invert)}</td>
+            <td class="p-3 text-slate-500 dark:text-slate-400">${formatCurrency(r.ly)}</td>
+            <td class="p-3">${renderChangeBadge(calcPctChange(r.c, r.ly), r.invert)}</td>
+          </tr>
+        `).join('');
+
+        renderCategoryBreakdown(cur.list, 'income', 'main', 'topIncMainName', 'topIncMainVal', 'peakIncMainPeriod', 'peakIncMainPeriodVal', 'incMainRankingList', 'emerald');
+        renderCategoryBreakdown(cur.list, 'income', 'sub', 'topIncSubName', 'topIncSubVal', 'peakIncSubPeriod', 'peakIncSubPeriodVal', 'incSubRankingList', 'emerald');
+
+        renderCategoryBreakdown(cur.list, 'expense', 'main', 'topExpMainName', 'topExpMainVal', 'peakExpMainPeriod', 'peakExpMainPeriodVal', 'expMainRankingList', 'rose');
+        renderCategoryBreakdown(cur.list, 'expense', 'sub', 'topExpSubName', 'topExpSubVal', 'peakExpSubPeriod', 'peakExpSubPeriodVal', 'expSubRankingList', 'rose');
+
+        renderTopItemsComparison(cur.list, prev.list, lastYr.list, 'income', 'part4TopRevenueBody', false);
+        renderTopItemsComparison(cur.list, prev.list, lastYr.list, 'expense', 'part5TopExpenseBody', true);
+
+        renderSvgTrajectoryAndHealth(selectedYm, cur);
+      }
+
+      function renderCategoryBreakdown(txList, type, level, topNameId, topValId, peakDateId, peakValId, listId, colorTheme) {
+        const filtered = txList.filter(t => t.type === type);
+        const total = filtered.reduce((acc, t) => acc + t.amount, 0);
+
+        const catMap = {};
+        const dateMap = {};
+        filtered.forEach(t => {
+          const key = level === 'main' ? t.mainCategory : `${t.subCategory} (${t.mainCategory})`;
+          catMap[key] = (catMap[key] || 0) + t.amount;
+          dateMap[t.date] = (dateMap[t.date] || 0) + t.amount;
+        });
+
+        const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+        const sortedDates = Object.entries(dateMap).sort((a, b) => b[1] - a[1]);
+
+        if (sortedCats.length > 0) {
+          document.getElementById(topNameId).textContent = sortedCats[0][0];
+          document.getElementById(topValId).textContent = formatCurrency(sortedCats[0][1]);
+        } else {
+          document.getElementById(topNameId).textContent = 'لا يوجد بيانات';
+          document.getElementById(topValId).textContent = '0 ج.م';
+        }
+
+        if (sortedDates.length > 0) {
+          document.getElementById(peakDateId).textContent = sortedDates[0][0];
+          document.getElementById(peakValId).textContent = formatCurrency(sortedDates[0][1]);
+        } else {
+          document.getElementById(peakDateId).textContent = '--';
+          document.getElementById(peakValId).textContent = '0 ج.م';
+        }
+
+        const listEl = document.getElementById(listId);
+        if (sortedCats.length === 0) {
+          listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-4">لا توجد حركات مسجلة في هذا الشهر</div>`;
+          return;
+        }
+
+        const barBg = colorTheme === 'emerald' ? 'bg-emerald-500' : 'bg-rose-500';
+        const badgeText = colorTheme === 'emerald' ? 'text-emerald-500' : 'text-rose-500';
+
+        listEl.innerHTML = sortedCats.map(([name, val], idx) => {
+          const share = total > 0 ? Math.round((val / total) * 1000) / 10 : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-800 text-[11px] font-black flex items-center justify-center">${idx + 1}</span>
+                  <span>${name}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="font-black ${badgeText}">${formatCurrency(val)}</span>
+                  <span class="text-[11px] text-slate-400">(${share}%)</span>
+                </div>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full ${barBg} rounded-full" style="width: ${share}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderTopItemsComparison(curList, prevList, lastYrList, type, tbodyId, invertColor) {
+        const aggregate = (list) => {
+          const map = {};
+          list.filter(t => t.type === type).forEach(t => {
+            const label = `${t.mainCategory} — ${t.subCategory}`;
+            map[label] = (map[label] || 0) + t.amount;
+          });
+          return map;
+        };
+
+        const curMap = aggregate(curList);
+        const prevMap = aggregate(prevList);
+        const lyMap = aggregate(lastYrList);
+
+        const allKeys = new Set([...Object.keys(curMap), ...Object.keys(prevMap), ...Object.keys(lyMap)]);
+        const sortedKeys = Array.from(allKeys).sort((a, b) => (curMap[b] || 0) - (curMap[a] || 0)).slice(0, 8);
+
+        const tbody = document.getElementById(tbodyId);
+        if (sortedKeys.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400 text-xs">لا توجد بنود للمقارنة في هذه الفترة</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = sortedKeys.map(key => {
+          const cVal = curMap[key] || 0;
+          const pVal = prevMap[key] || 0;
+          const lyVal = lyMap[key] || 0;
+          return `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+              <td class="p-3 font-extrabold">${key}</td>
+              <td class="p-3 font-black ${type === 'income' ? 'text-emerald-500' : 'text-rose-500'}">${formatCurrency(cVal)}</td>
+              <td class="p-3 text-slate-500 dark:text-slate-400">${formatCurrency(pVal)}</td>
+              <td class="p-3">${renderChangeBadge(calcPctChange(cVal, pVal), invertColor)}</td>
+              <td class="p-3 text-slate-500 dark:text-slate-400">${formatCurrency(lyVal)}</td>
+              <td class="p-3">${renderChangeBadge(calcPctChange(cVal, lyVal), invertColor)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderSvgTrajectoryAndHealth(selectedYm, cur) {
+        const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
+        monthsSet.add(selectedYm);
+        let timeline = Array.from(monthsSet).sort();
+        if (timeline.length > 10) timeline = timeline.slice(-10);
+
+        const series = timeline.map(ym => {
+          const m = getMonthMetrics(ym);
+          const [y, mo] = ym.split('-').map(Number);
+          return {
+            ym,
+            shortLabel: `${ARABIC_MONTHS[mo - 1]} ${String(y).slice(2)}`,
+            income: m.income,
+            expense: m.expense,
+            profit: m.profit
+          };
+        });
+
+        const svgHost = document.getElementById('svgTrajectoryContainer');
+        const width = 640;
+        const height = 260;
+        const padLeft = 52;
+        const padRight = 24;
+        const padTop = 20;
+        const padBottom = 38;
+        const plotW = width - padLeft - padRight;
+        const plotH = height - padTop - padBottom;
+
+        const allVals = series.flatMap(s => [s.income, s.expense, s.profit, 0]);
+        const maxVal = Math.max(1000, ...allVals);
+        const minVal = Math.min(0, ...allVals);
+        const range = (maxVal - minVal) || 1;
+
+        const getX = (idx) => {
+          if (series.length <= 1) return padLeft + plotW / 2;
+          return padLeft + (idx / (series.length - 1)) * plotW;
+        };
+        const getY = (val) => padTop + plotH - ((val - minVal) / range) * plotH;
+
+        const buildPath = (key) => series.map((s, i) => `${i === 0 ? 'M' : 'L'} ${getX(i).toFixed(1)} ${getY(s[key]).toFixed(1)}`).join(' ');
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const gridStroke = isDark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.1)';
+        const labelFill = isDark ? '#94a3b8' : '#475569';
+
+        let gridLinesHtml = '';
+        for (let step = 0; step <= 4; step++) {
+          const val = minVal + (range * step) / 4;
+          const y = getY(val).toFixed(1);
+          const formattedK = Math.abs(val) >= 1000 ? `${Math.round(val / 1000)}k` : Math.round(val);
+          gridLinesHtml += `
+            <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="${gridStroke}" stroke-width="1" />
+            <text x="${padLeft - 8}" y="${Number(y) + 4}" text-anchor="end" fill="${labelFill}" font-size="10" font-family="Cairo, sans-serif">${formattedK}</text>
+          `;
+        }
+
+        let xLabelsHtml = '';
+        let dotsHtml = '';
+        series.forEach((s, i) => {
+          const x = getX(i).toFixed(1);
+          const isCurrent = s.ym === selectedYm;
+          xLabelsHtml += `
+            <text x="${x}" y="${height - 10}" text-anchor="middle" fill="${isCurrent ? '#8B5CF6' : labelFill}" font-weight="${isCurrent ? '900' : '600'}" font-size="10" font-family="Cairo, sans-serif">${s.shortLabel}</text>
+          `;
+          dotsHtml += `
+            <circle cx="${x}" cy="${getY(s.income).toFixed(1)}" r="${isCurrent ? 5 : 3.5}" fill="#10B981" />
+            <circle cx="${x}" cy="${getY(s.expense).toFixed(1)}" r="${isCurrent ? 5 : 3.5}" fill="#F43F5E" />
+            <circle cx="${x}" cy="${getY(s.profit).toFixed(1)}" r="${isCurrent ? 5.5 : 3.5}" fill="#8B5CF6" />
+          `;
+        });
+
+        svgHost.innerHTML = `
+          <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto select-none">
+            ${gridLinesHtml}
+            <path d="${buildPath('income')}" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="${buildPath('expense')}" fill="none" stroke="#F43F5E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="${buildPath('profit')}" fill="none" stroke="#8B5CF6" stroke-width="3" stroke-dasharray="5,4" stroke-linecap="round" stroke-linejoin="round" />
+            ${dotsHtml}
+            ${xLabelsHtml}
+          </svg>
+        `;
+
+        const profitMargin = cur.income > 0 ? Math.round((cur.profit / cur.income) * 1000) / 10 : (cur.expense > 0 ? -100 : 0);
+        const expenseRatio = cur.income > 0 ? Math.round((cur.expense / cur.income) * 1000) / 10 : (cur.expense > 0 ? 100 : 0);
+
+        document.getElementById('profitMarginPct').textContent = `${profitMargin}%`;
+        document.getElementById('profitMarginBar').style.width = `${Math.max(0, Math.min(100, profitMargin))}%`;
+
+        document.getElementById('expenseRatioPct').textContent = `${expenseRatio}%`;
+        document.getElementById('expenseRatioBar').style.width = `${Math.max(0, Math.min(100, expenseRatio))}%`;
+
+        const badge = document.getElementById('healthStatusBadge');
+        const headline = document.getElementById('healthHeadline');
+        const narrative = document.getElementById('healthNarrative');
+        const recs = document.getElementById('healthRecommendations');
+
+        if (cur.income === 0 && cur.expense === 0) {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-slate-500/20 text-slate-400';
+          badge.textContent = 'لا توجد بيانات كافية';
+          headline.textContent = 'في انتظار تسجيل حركات هذا الشهر';
+          narrative.textContent = 'قم برفع شيت الإكسيل الخاص بهذا الشهر لعرض التقييم الذكي لمسار الأرباح والمصروفات.';
+          recs.innerHTML = `<div class="font-bold text-purple-400">نصيحة: ابدأ برفع ملف إكسيل أو تحميل البيانات التجريبية.</div>`;
+          return;
+        }
+
+        if (cur.profit > 0 && profitMargin >= 35) {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-500';
+          badge.textContent = 'أداء ممتاز (فوق النطاق)';
+          headline.textContent = `مكسب قوي وصافي ربح ${formatCurrency(cur.profit)} بهامش ${profitMargin}%`;
+          narrative.textContent = `أداء "جليتش" يتفوق على المعدل الطبيعي لصالات البلايستيشن والكافيهات (المعدل الصحي 25%-35%). السيطرة على المصروفات ممتازة والتدفق النقدي إيجابي جداً.`;
+          recs.innerHTML = `
+            <div class="font-black text-emerald-500 mb-1"><i class="fa-solid fa-lightbulb ml-1"></i> توصيات النمو:</div>
+            <div>• استثمر جزءاً من الفائض في بطولات فيفا أسبوعية لزيادة مبيعات الكافيه.</div>
+            <div>• حافظ على سقف المصروفات الحالي (${expenseRatio}% من الإيراد).</div>
+          `;
+        } else if (cur.profit > 0 && profitMargin >= 15) {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-cyan-500/20 text-cyan-500';
+          badge.textContent = 'ضمن النطاق الصحي للبيزنس';
+          headline.textContent = `يوجد مكسب مستقر بقيمة ${formatCurrency(cur.profit)} (هامش ${profitMargin}%)`;
+          narrative.textContent = `المشروع يحقق أرباحاً إيجابية ومصروفاتك تمثل ${expenseRatio}% من إجمالي الدخل، وهو ضمن النطاق الآمن والمقبول للتشغيل الشهري.`;
+          recs.innerHTML = `
+            <div class="font-black text-cyan-500 mb-1"><i class="fa-solid fa-lightbulb ml-1"></i> توصيات التحسين:</div>
+            <div>• ركّز على رفع مبيعات المشروبات عالية الهامش (ستينج، عصائر فريش) أثناء ساعات الذروة.</div>
+            <div>• راجع بنود المصروفات المتغيرة لرفع هامش الربح فوق 30%.</div>
+          `;
+        } else if (cur.profit >= 0) {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-500';
+          badge.textContent = 'تحذير مبكر (هامش ضعيف)';
+          headline.textContent = `مكسب محدود جداً (${formatCurrency(cur.profit)}) — المصروفات تلتهم ${expenseRatio}%`;
+          narrative.textContent = `رغم عدم وجود خسارة رقمية، إلا أن هامش الربح (${profitMargin}%) منخفض وأقل من النطاق المثالي للبيزنس. أي زيادة طارئة قد تنقل الشهر لمنطقة الخطر.`;
+          recs.innerHTML = `
+            <div class="font-black text-amber-500 mb-1"><i class="fa-solid fa-triangle-exclamation ml-1"></i> خطة تصحيح المسار:</div>
+            <div>• راجع أعلى بنود المصروفات في الجزء الثالث فوراً وقلل الهدر.</div>
+            <div>• أطلق عروض باقات ساعات + مشروب لزيادة متوسط فاتورة العميل.</div>
+          `;
+        } else {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-black bg-rose-500/20 text-rose-500';
+          badge.textContent = 'في منطقة الخطر (خسارة)';
+          headline.textContent = `تنبيه! يوجد عجز وخسارة بقيمة ${formatCurrency(Math.abs(cur.profit))}`;
+          narrative.textContent = `إجمالي المصروفات (${formatCurrency(cur.expense)}) تجاوز إجمالي الإيرادات (${formatCurrency(cur.income)}) بنسبة ${expenseRatio}%. مسار العمل الحالي في خطر ويحتاج تدخلاً فورياً.`;
+          recs.innerHTML = `
+            <div class="font-black text-rose-500 mb-1"><i class="fa-solid fa-fire ml-1"></i> إجراءات عاجلة:</div>
+            <div>• أوقف أي مصروفات غير ضرورية فوراً وراجع فواتير الخامات والصيانة.</div>
+            <div>• راجع تسعير الساعة والمشروبات مقارنة بتكلفة التشغيل.</div>
+          `;
+        }
+      }
+
+      // =========================================================================
+      // PDF EXPORT VIA NATIVE A4 PRINT ENGINE
+      // =========================================================================
+      function exportReportToPDF() {
+        showToast('جاري فتح نافذة حفظ التقرير بصيغة PDF بنفس الشكل...', 'info');
+        setTimeout(() => {
+          window.print();
+        }, 250);
+      }
+
+      // =========================================================================
+      // BACKUP & RESTORE (JSON)
+      // =========================================================================
+      function backupData() {
+        const payload = {
+          app: 'Glitch Reports',
+          version: '2.0',
+          exportedAt: new Date().toISOString(),
+          categories,
+          transactions
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Glitch_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('تم حفظ النسخة الاحتياطية بنجاح!', 'success');
+      }
+
+      function restoreData(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (parsed && Array.isArray(parsed.transactions)) {
+              transactions = parsed.transactions;
+              if (Array.isArray(parsed.categories)) {
+                categories = parsed.categories;
+                saveCategories();
+              }
+              saveTransactions();
+              showToast(`تمت استعادة ${transactions.length} حركة مالية بنجاح!`, 'success');
+              navigateTo('home');
+            } else {
+              showToast('ملف النسخة الاحتياطية غير صالح!', 'error');
+            }
+          } catch (err) {
+            showToast('تعذر قراءة ملف الاستعادة!', 'error');
+          }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+      }
+
+      // =========================================================================
+      // FORMATTING HELPERS
+      // =========================================================================
+      function formatCurrency(val) {
+        const num = Number(val) || 0;
+        return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' ج.م';
+      }
+
+      function formatYearMonthArabic(ym) {
+        if (!ym || !ym.includes('-')) return ym || '--';
+        const [y, m] = ym.split('-').map(Number);
+        const monthName = ARABIC_MONTHS[m - 1] || m;
+        return `${monthName} ${y}`;
+      }
+
+      // Boot application when DOM is ready
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.log('SW registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
