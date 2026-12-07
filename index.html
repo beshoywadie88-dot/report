@@ -89,7 +89,13 @@
       .no-print {
         display: none !important;
       }
-      #view-reports {
+      body.print-records-mode #view-reports {
+        display: none !important;
+      }
+      body.print-records-mode #view-records {
+        display: block !important;
+      }
+      body:not(.print-records-mode) #view-reports {
         display: block !important;
       }
       .pdf-section {
@@ -454,9 +460,13 @@
             <i class="fa-solid fa-table-list text-cyan-500"></i>
             <span>سجل البيانات الكامل</span>
           </h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400">الأعمدة بالترتيب: No. | Date | Main Category | sub-category | Amount | Note</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">الأعمدة بالترتيب: No. | Date | Main Category | sub-category | Amount | Note — مع أزرار الترتيب التصاعدي والتنازلي لكل عمود</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="no-print flex flex-wrap items-center gap-2">
+          <button type="button" id="btnExportRecordsPdf" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-purple-600 to-rose-600 hover:opacity-95 text-white flex items-center gap-1.5 shadow-md transition">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>تصدير PDF</span>
+          </button>
           <button type="button" id="btnExportRecordsExcel" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-md transition">
             <i class="fa-solid fa-file-export"></i>
             <span>تصدير السجل إكسيل</span>
@@ -469,7 +479,7 @@
       </div>
 
       <!-- Filter Bar -->
-      <div class="rounded-2xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-4 shadow-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="no-print rounded-2xl bg-white dark:bg-glitch-darkCard border border-slate-200 dark:border-glitch-darkBorder p-4 shadow-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3 text-slate-400 text-sm"></i>
           <input type="text" id="recordSearchInput" placeholder="بحث برقم الحركة، البند، أو الملاحظة..." class="w-full pr-10 pl-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm" />
@@ -515,13 +525,61 @@
           <table class="w-full text-right text-xs sm:text-sm">
             <thead class="bg-slate-100 dark:bg-slate-900/90 font-extrabold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th class="p-3.5">No.</th>
-                <th class="p-3.5">Date</th>
-                <th class="p-3.5">Main Category</th>
-                <th class="p-3.5">sub-category</th>
-                <th class="p-3.5">Amount</th>
-                <th class="p-3.5">Note</th>
-                <th class="p-3.5 text-center">إجراءات</th>
+                <th class="p-3.5">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>No.</span>
+                    <button type="button" data-sort-col="no" title="ترتيب تصاعدي / تنازلي حسب رقم الحركة" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
+                      <i class="fa-solid fa-sort"></i>
+                      <span class="sort-dir-label hidden"></span>
+                    </button>
+                  </div>
+                </th>
+                <th class="p-3.5">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Date</span>
+                    <button type="button" data-sort-col="date" title="ترتيب تصاعدي / تنازلي حسب التاريخ" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
+                      <i class="fa-solid fa-sort"></i>
+                      <span class="sort-dir-label hidden"></span>
+                    </button>
+                  </div>
+                </th>
+                <th class="p-3.5">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Main Category</span>
+                    <button type="button" data-sort-col="mainCategory" title="ترتيب تصاعدي / تنازلي حسب البند الرئيسي" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
+                      <i class="fa-solid fa-sort"></i>
+                      <span class="sort-dir-label hidden"></span>
+                    </button>
+                  </div>
+                </th>
+                <th class="p-3.5">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>sub-category</span>
+                    <button type="button" data-sort-col="subCategory" title="ترتيب تصاعدي / تنازلي حسب البند الفرعي" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
+                      <i class="fa-solid fa-sort"></i>
+                      <span class="sort-dir-label hidden"></span>
+                    </button>
+                  </div>
+                </th>
+                <th class="p-3.5">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Amount</span>
+                    <button type="button" data-sort-col="amount" title="ترتيب تصاعدي / تنازلي حسب القيمة" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
+                      <i class="fa-solid fa-sort"></i>
+                      <span class="sort-dir-label hidden"></span>
+                    </button>
+                  </div>
+                </th>
+                <th class="p-3.5">
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Note</span>
+                    <button type="button" data-sort-col="note" title="ترتيب تصاعدي / تنازلي حسب الملاحظة" class="sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5">
+                      <i class="fa-solid fa-sort"></i>
+                      <span class="sort-dir-label hidden"></span>
+                    </button>
+                  </div>
+                </th>
+                <th class="no-print p-3.5 text-center">إجراءات</th>
               </tr>
             </thead>
             <tbody id="recordsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
@@ -1015,6 +1073,12 @@
       let pendingImportRows = [];
       let currentView = 'home';
 
+      // Records table sorting state
+      let recordSortState = {
+        column: 'date',
+        direction: 'desc' // 'asc' | 'desc'
+      };
+
       // =========================================================================
       // ONLINE / OFFLINE CONNECTION INDICATOR
       // =========================================================================
@@ -1090,40 +1154,113 @@
         }
       }
 
+      function parseStateFromLocal() {
+        const storedCats = safeGetStorage(STORAGE_KEYS.CATEGORIES);
+        const storedTx = safeGetStorage(STORAGE_KEYS.TRANSACTIONS);
+
+        if (storedCats) {
+          try {
+            categories = JSON.parse(storedCats);
+          } catch (e) {
+            categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          }
+        } else {
+          categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        }
+
+        if (storedTx) {
+          try {
+            transactions = JSON.parse(storedTx);
+          } catch (e) {
+            transactions = [];
+          }
+        } else {
+          transactions = [];
+        }
+      }
+
+      function applyCloudPayload(cloudData) {
+        if (!cloudData || typeof cloudData !== 'object') return false;
+        let hasAnyCloudData = false;
+        let anyChanged = false;
+
+        Object.keys(cloudData).forEach((safeKey) => {
+          const key = decodeURIComponent(safeKey);
+          const val = cloudData[safeKey];
+          if (val !== null && val !== undefined) {
+            hasAnyCloudData = true;
+            const currentLocal = safeGetStorage(key);
+            if (currentLocal !== val) {
+              anyChanged = true;
+            }
+            try {
+              window.localStorage.setItem(key, val);
+            } catch (e) {}
+          }
+        });
+
+        if (!hasAnyCloudData) return false;
+
+        parseStateFromLocal();
+        try {
+          window.localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
+        } catch (e) {}
+
+        if (anyChanged || true) {
+          refreshActiveViewInstant();
+        }
+        return true;
+      }
+
       function startRealtimeSync() {
         if (typeof db === 'undefined' || !db || typeof db.ref !== 'function') return;
         db.ref('glitch_report_storage').on('value', (snapshot) => {
           const cloudData = snapshot.val();
           if (!cloudData || typeof cloudData !== 'object') return;
-          let changed = false;
-          Object.keys(cloudData).forEach((safeKey) => {
-            const key = decodeURIComponent(safeKey);
-            const val = cloudData[safeKey];
-            if (val !== null && val !== undefined) {
-              const currentLocal = safeGetStorage(key);
-              if (currentLocal !== val) {
-                try {
-                  window.localStorage.setItem(key, val);
-                } catch (e) {}
-                changed = true;
-              }
-            }
-          });
-          if (changed) {
-            loadInitialData();
-            refreshActiveViewInstant();
-          }
+          applyCloudPayload(cloudData);
         });
+      }
+
+      function loadFromCloudThenSync() {
+        parseStateFromLocal();
+        updateHomeCounters();
+
+        if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          db.ref('glitch_report_storage').once(
+            'value',
+            (snapshot) => {
+              const cloudData = snapshot.val();
+              const loadedFromCloud = applyCloudPayload(cloudData);
+
+              if (!loadedFromCloud && !safeGetStorage(STORAGE_KEYS.INITIALIZED)) {
+                generate24MonthsDemoData(false);
+                safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
+              }
+
+              startRealtimeSync();
+            },
+            () => {
+              if (!safeGetStorage(STORAGE_KEYS.INITIALIZED) && transactions.length === 0) {
+                parseStateFromLocal();
+              }
+              startRealtimeSync();
+            }
+          );
+        } else {
+          if (!safeGetStorage(STORAGE_KEYS.INITIALIZED)) {
+            generate24MonthsDemoData(false);
+            safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
+          }
+          startRealtimeSync();
+        }
       }
 
       function initApp() {
         initTheme();
-        loadInitialData();
         bindAllEvents();
         initConnectionIndicator();
-        updateHomeCounters();
         navigateTo('home');
-        startRealtimeSync();
+        loadFromCloudThenSync();
       }
 
       function initTheme() {
@@ -1146,36 +1283,6 @@
         initTheme();
         if (currentView === 'reports') {
           renderAllReports();
-        }
-      }
-
-      function loadInitialData() {
-        const isInit = safeGetStorage(STORAGE_KEYS.INITIALIZED);
-        const storedCats = safeGetStorage(STORAGE_KEYS.CATEGORIES);
-        const storedTx = safeGetStorage(STORAGE_KEYS.TRANSACTIONS);
-
-        if (storedCats) {
-          try {
-            categories = JSON.parse(storedCats);
-          } catch (e) {
-            categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
-          }
-        } else {
-          categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
-          saveCategories();
-        }
-
-        if (!isInit) {
-          generate24MonthsDemoData(false);
-          safeSetStorage(STORAGE_KEYS.INITIALIZED, 'true');
-        } else if (storedTx) {
-          try {
-            transactions = JSON.parse(storedTx);
-          } catch (e) {
-            transactions = [];
-          }
-        } else {
-          transactions = [];
         }
       }
 
@@ -1253,12 +1360,28 @@
         document.getElementById('btnCancelPreview').addEventListener('click', cancelImportPreview);
 
         // Records View
+        document.getElementById('btnExportRecordsPdf').addEventListener('click', exportRecordsToPDF);
         document.getElementById('btnExportRecordsExcel').addEventListener('click', exportCurrentRecords);
         document.getElementById('btnClearAllRecords').addEventListener('click', promptClearAllRecords);
         document.getElementById('recordSearchInput').addEventListener('input', renderRecordsTable);
         document.getElementById('recordMonthFilter').addEventListener('change', renderRecordsTable);
         document.getElementById('recordTypeFilter').addEventListener('change', renderRecordsTable);
         document.getElementById('recordMainCatFilter').addEventListener('change', renderRecordsTable);
+
+        // Column Sort Buttons in Records Table
+        document.querySelectorAll('.sort-col-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const col = btn.getAttribute('data-sort-col');
+            if (recordSortState.column === col) {
+              recordSortState.direction = recordSortState.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+              recordSortState.column = col;
+              recordSortState.direction = col === 'amount' || col === 'date' || col === 'no' ? 'desc' : 'asc';
+            }
+            updateSortButtonsUI();
+            renderRecordsTable();
+          });
+        });
 
         // Edit Modal
         document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
@@ -1272,6 +1395,10 @@
         // Reports View
         document.getElementById('reportMonthSelector').addEventListener('change', renderAllReports);
         document.getElementById('btnExportPdf').addEventListener('click', exportReportToPDF);
+
+        window.addEventListener('afterprint', () => {
+          document.body.classList.remove('print-records-mode');
+        });
       }
 
       // =========================================================================
@@ -1298,6 +1425,7 @@
 
         if (viewName === 'records') {
           populateRecordFilters();
+          updateSortButtonsUI();
           renderRecordsTable();
         } else if (viewName === 'categories') {
           renderCategoriesView();
@@ -1683,8 +1811,87 @@
       }
 
       // =========================================================================
-      // DATA RECORDS LOG (VIEW 2)
+      // DATA RECORDS LOG (VIEW 2) WITH COLUMN SORTING & PDF EXPORT
       // =========================================================================
+      function updateSortButtonsUI() {
+        document.querySelectorAll('.sort-col-btn').forEach(btn => {
+          const col = btn.getAttribute('data-sort-col');
+          const icon = btn.querySelector('i');
+          const dirLabel = btn.querySelector('.sort-dir-label');
+          const isActive = recordSortState.column === col;
+
+          if (isActive) {
+            btn.className = 'sort-col-btn px-2 py-1 rounded-lg bg-cyan-600 text-white shadow-sm transition text-[11px] inline-flex items-center gap-1';
+            if (icon) {
+              icon.className = recordSortState.direction === 'asc'
+                ? 'fa-solid fa-arrow-up-short-wide'
+                : 'fa-solid fa-arrow-down-wide-short';
+            }
+            if (dirLabel) {
+              dirLabel.textContent = recordSortState.direction === 'asc' ? 'تصاعدي' : 'تنازلي';
+              dirLabel.classList.remove('hidden');
+            }
+          } else {
+            btn.className = 'sort-col-btn px-1.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-cyan-500 hover:text-white transition text-[11px] inline-flex items-center gap-0.5';
+            if (icon) {
+              icon.className = 'fa-solid fa-sort';
+            }
+            if (dirLabel) {
+              dirLabel.classList.add('hidden');
+            }
+          }
+        });
+      }
+
+      function compareTransactionsByColumn(a, b, col, dir) {
+        const factor = dir === 'asc' ? 1 : -1;
+
+        if (col === 'amount') {
+          return ((Number(a.amount) || 0) - (Number(b.amount) || 0)) * factor;
+        }
+
+        if (col === 'no') {
+          const numA = parseFloat(String(a.no ?? '').replace(/[^0-9.-]/g, ''));
+          const numB = parseFloat(String(b.no ?? '').replace(/[^0-9.-]/g, ''));
+          if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
+            return (numA - numB) * factor;
+          }
+          return String(a.no ?? '').localeCompare(String(b.no ?? ''), 'ar', { numeric: true }) * factor;
+        }
+
+        if (col === 'date') {
+          const cmp = String(a.date || '').localeCompare(String(b.date || ''));
+          if (cmp !== 0) return cmp * factor;
+          return String(a.id || '').localeCompare(String(b.id || '')) * factor;
+        }
+
+        const valA = String(a[col] || '').trim();
+        const valB = String(b[col] || '').trim();
+        const cmp = valA.localeCompare(valB, 'ar', { numeric: true, sensitivity: 'base' });
+        if (cmp !== 0) return cmp * factor;
+        return String(a.date || '').localeCompare(String(b.date || ''));
+      }
+
+      function getFilteredAndSortedRecords() {
+        const search = document.getElementById('recordSearchInput').value.trim().toLowerCase();
+        const monthFilter = document.getElementById('recordMonthFilter').value;
+        const typeFilter = document.getElementById('recordTypeFilter').value;
+        const mainCatFilter = document.getElementById('recordMainCatFilter').value;
+
+        return transactions
+          .filter(tx => {
+            if (monthFilter !== 'all' && !tx.date.startsWith(monthFilter)) return false;
+            if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+            if (mainCatFilter !== 'all' && tx.mainCategory !== mainCatFilter) return false;
+            if (search) {
+              const hay = `${tx.no} ${tx.date} ${tx.mainCategory} ${tx.subCategory} ${tx.note}`.toLowerCase();
+              if (!hay.includes(search)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => compareTransactionsByColumn(a, b, recordSortState.column, recordSortState.direction));
+      }
+
       function populateRecordFilters() {
         const monthSelect = document.getElementById('recordMonthFilter');
         const mainCatSelect = document.getElementById('recordMainCatFilter');
@@ -1708,21 +1915,7 @@
       }
 
       function renderRecordsTable() {
-        const search = document.getElementById('recordSearchInput').value.trim().toLowerCase();
-        const monthFilter = document.getElementById('recordMonthFilter').value;
-        const typeFilter = document.getElementById('recordTypeFilter').value;
-        const mainCatFilter = document.getElementById('recordMainCatFilter').value;
-
-        const filtered = transactions.filter(tx => {
-          if (monthFilter !== 'all' && !tx.date.startsWith(monthFilter)) return false;
-          if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
-          if (mainCatFilter !== 'all' && tx.mainCategory !== mainCatFilter) return false;
-          if (search) {
-            const hay = `${tx.no} ${tx.date} ${tx.mainCategory} ${tx.subCategory} ${tx.note}`.toLowerCase();
-            if (!hay.includes(search)) return false;
-          }
-          return true;
-        }).sort((a, b) => b.date.localeCompare(a.date));
+        const filtered = getFilteredAndSortedRecords();
 
         let incSum = 0;
         let expSum = 0;
@@ -1763,7 +1956,7 @@
               ${tx.type === 'income' ? '+' : '-'} ${formatCurrency(tx.amount)}
             </td>
             <td class="p-3.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">${tx.note || '-'}</td>
-            <td class="p-3.5 text-center whitespace-nowrap">
+            <td class="no-print p-3.5 text-center whitespace-nowrap">
               <button type="button" data-edit-id="${tx.id}" title="تعديل" class="btn-edit-tx w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-500 hover:bg-cyan-500 hover:text-white transition inline-flex items-center justify-center ml-1">
                 <i class="fa-solid fa-pen text-xs"></i>
               </button>
@@ -1780,6 +1973,22 @@
         tbody.querySelectorAll('.btn-del-tx').forEach(btn => {
           btn.addEventListener('click', () => deleteTransaction(btn.getAttribute('data-del-id')));
         });
+      }
+
+      function exportRecordsToPDF() {
+        const filtered = getFilteredAndSortedRecords();
+        if (filtered.length === 0) {
+          showToast('لا توجد سجلات معروضة لتصديرها إلى PDF', 'error');
+          return;
+        }
+        document.body.classList.add('print-records-mode');
+        showToast('جاري فتح نافذة حفظ سجل البيانات بصيغة PDF...', 'info');
+        setTimeout(() => {
+          window.print();
+          setTimeout(() => {
+            document.body.classList.remove('print-records-mode');
+          }, 500);
+        }, 250);
       }
 
       function openEditModal(txId) {
@@ -1866,13 +2075,14 @@
       }
 
       function exportCurrentRecords() {
-        if (transactions.length === 0) {
+        const rowsToExport = getFilteredAndSortedRecords();
+        if (rowsToExport.length === 0) {
           showToast('لا توجد بيانات لتصديرها', 'error');
           return;
         }
         const rows = [
           ['No.', 'Date', 'Main Category', 'sub-category', 'Amount', 'Note'],
-          ...transactions.map(t => [t.no, t.date, t.mainCategory, t.subCategory, t.amount, t.note])
+          ...rowsToExport.map(t => [t.no, t.date, t.mainCategory, t.subCategory, t.amount, t.note])
         ];
 
         if (typeof window.XLSX !== 'undefined') {
@@ -2445,6 +2655,7 @@
       // PDF EXPORT VIA NATIVE A4 PRINT ENGINE
       // =========================================================================
       function exportReportToPDF() {
+        document.body.classList.remove('print-records-mode');
         showToast('جاري فتح نافذة حفظ التقرير بصيغة PDF بنفس الشكل...', 'info');
         setTimeout(() => {
           window.print();
