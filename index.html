@@ -218,7 +218,7 @@
 
       <!-- Global Utility Buttons -->
       <div class="flex flex-wrap items-center gap-2">
-        <!-- Connection Status Badge (Online / Offline) -->
+        <!-- Connection Status Badge (Online / Offline / Syncing / Error) -->
         <div id="connStatusBadge" title="حالة الاتصال والمزامنة السحابية" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
           <span id="connStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
           <span id="connStatusText">متصل • أونلاين</span>
@@ -1072,6 +1072,8 @@
       let categories = [];
       let pendingImportRows = [];
       let currentView = 'home';
+      let syncState = 'online'; // 'online' | 'syncing' | 'error' | 'offline'
+      let lastSyncError = '';
 
       // Records table sorting state
       let recordSortState = {
@@ -1080,7 +1082,7 @@
       };
 
       // =========================================================================
-      // ONLINE / OFFLINE CONNECTION INDICATOR
+      // ONLINE / OFFLINE & REALTIME SYNC INDICATOR
       // =========================================================================
       function initConnectionIndicator() {
         const badge = document.getElementById('connStatusBadge');
@@ -1091,18 +1093,39 @@
         let fbConnected = typeof navigator !== 'undefined' ? navigator.onLine : true;
 
         function renderStatus() {
-          const isOnline = Boolean(navigator.onLine) && Boolean(fbConnected);
-          if (isOnline) {
-            badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
-            dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
-            text.textContent = 'متصل • أونلاين';
-          } else {
+          const browserOnline = typeof navigator !== 'undefined' ? Boolean(navigator.onLine) : true;
+
+          if (!browserOnline || !fbConnected) {
             badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30';
             dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
             text.textContent = 'أوفلاين';
+            badge.title = 'غير متصل بالإنترنت أو بقاعدة البيانات';
+            return;
           }
+
+          if (syncState === 'error') {
+            badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+            text.textContent = 'خطأ مزامنة';
+            badge.title = lastSyncError || 'تحقق من صلاحيات قاعدة البيانات (Firebase Rules)';
+            return;
+          }
+
+          if (syncState === 'syncing') {
+            badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-500/30';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping';
+            text.textContent = 'جاري المزامنة...';
+            badge.title = 'جاري حفظ ومزامنة البيانات';
+            return;
+          }
+
+          badge.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border transition-all duration-200 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+          text.textContent = 'متصل • أونلاين';
+          badge.title = 'متصل ومتزامن سحابياً';
         }
 
+        window.__renderConnStatus = renderStatus;
         window.addEventListener('online', renderStatus);
         window.addEventListener('offline', renderStatus);
 
@@ -1114,6 +1137,14 @@
         }
 
         renderStatus();
+      }
+
+      function setSyncStatus(state, errMsg = '') {
+        syncState = state;
+        lastSyncError = errMsg;
+        if (typeof window.__renderConnStatus === 'function') {
+          window.__renderConnStatus();
+        }
       }
 
       // =========================================================================
@@ -1133,15 +1164,24 @@
         } catch (e) {
           // Ignore storage quota errors in sandboxed iframes
         }
+
         if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
           const safeKey = encodeURIComponent(key).replace(/\./g, '%2E');
-          db.ref('glitch_report_storage/' + safeKey).set(val);
+          setSyncStatus('syncing');
+          db.ref('glitch_report_storage/' + safeKey).set(val, (err) => {
+            if (err) {
+              console.error('Firebase write error:', err);
+              setSyncStatus('error', err.message || 'فشل الكتابة على قاعدة البيانات');
+              showToast('تعذر مزامنة التعديل سحابياً: تحقق من صلاحيات Firebase', 'error');
+            } else {
+              setSyncStatus('online');
+            }
+          });
         }
       }
 
       function refreshActiveViewInstant() {
         updateHomeCounters();
-        initTheme();
 
         if (currentView === 'records') {
           populateRecordFilters();
@@ -1189,12 +1229,13 @@
           const val = cloudData[safeKey];
           if (val !== null && val !== undefined) {
             hasAnyCloudData = true;
+            const strVal = typeof val === 'string' ? val : JSON.stringify(val);
             const currentLocal = safeGetStorage(key);
-            if (currentLocal !== val) {
+            if (currentLocal !== strVal) {
               anyChanged = true;
             }
             try {
-              window.localStorage.setItem(key, val);
+              window.localStorage.setItem(key, strVal);
             } catch (e) {}
           }
         });
@@ -1206,7 +1247,7 @@
           window.localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
         } catch (e) {}
 
-        if (anyChanged || true) {
+        if (anyChanged) {
           refreshActiveViewInstant();
         }
         return true;
@@ -1214,11 +1255,19 @@
 
       function startRealtimeSync() {
         if (typeof db === 'undefined' || !db || typeof db.ref !== 'function') return;
-        db.ref('glitch_report_storage').on('value', (snapshot) => {
-          const cloudData = snapshot.val();
-          if (!cloudData || typeof cloudData !== 'object') return;
-          applyCloudPayload(cloudData);
-        });
+        db.ref('glitch_report_storage').on(
+          'value',
+          (snapshot) => {
+            setSyncStatus('online');
+            const cloudData = snapshot.val();
+            if (!cloudData || typeof cloudData !== 'object') return;
+            applyCloudPayload(cloudData);
+          },
+          (err) => {
+            console.error('Firebase realtime listener error:', err);
+            setSyncStatus('error', err.message || 'فشل الاستماع للتحديثات السحابية');
+          }
+        );
       }
 
       function loadFromCloudThenSync() {
@@ -1226,9 +1275,11 @@
         updateHomeCounters();
 
         if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          setSyncStatus('syncing');
           db.ref('glitch_report_storage').once(
             'value',
             (snapshot) => {
+              setSyncStatus('online');
               const cloudData = snapshot.val();
               const loadedFromCloud = applyCloudPayload(cloudData);
 
@@ -1239,7 +1290,9 @@
 
               startRealtimeSync();
             },
-            () => {
+            (err) => {
+              console.error('Firebase initial load error:', err);
+              setSyncStatus('error', err.message || 'تعذر قراءة البيانات من السحابة');
               if (!safeGetStorage(STORAGE_KEYS.INITIALIZED) && transactions.length === 0) {
                 parseStateFromLocal();
               }
